@@ -1,5 +1,8 @@
 # Unreleased
 
+- Reduced background CPU and memory usage when updating filters, blocked-ad
+  counts, and settings by notifying preference listeners directly instead of
+  through `browser.storage.onChanged`.
 - In element hiding emulation filters, `:-abp-contains()` selectors can now be
   used without being prefixed with other selectors. This is useful when being
   nested inside `:not` selectors, for example
