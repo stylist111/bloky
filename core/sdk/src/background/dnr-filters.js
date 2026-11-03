@@ -1099,6 +1099,12 @@ export async function getMetadataForFilter(text) {
 }
 
 export async function removeOrDisableFilters(filterTexts, remove = true) {
+  // Return early to avoid rewriting `dynamic_filters` to storage when there is
+  // nothing to remove or disable.
+  if (filterTexts.length === 0) {
+    return;
+  }
+
   await init();
 
   await dynamicFiltersMutex.lockWrite(async dynamicFilters => {
@@ -1290,6 +1296,12 @@ async function _enableFilters(filterTexts, dynamicFilters) {
 }
 
 export async function enableFilters(filterTexts) {
+  // Return early to avoid rewriting `dynamic_filters` to storage when there is
+  // nothing to enable.
+  if (filterTexts.length === 0) {
+    return;
+  }
+
   await init();
 
   await dynamicFiltersMutex.lockWrite(async dynamicFilters => {

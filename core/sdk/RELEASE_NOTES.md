@@ -1,5 +1,9 @@
 # Unreleased
 
+- Stopped rewriting `abp:pref:dynamic_filters` to `browser.storage.local` on
+  every tab navigation and tab close when the tab has no tab-scoped
+  (`expiresByTabId`) filters. Removing, disabling or enabling an empty list of
+  filters no longer saves dynamic filters.
 - CDP pings now include the `active_device_count` client attribute while the
   `active-device-count` experiment flag is `true`. It counts the devices the
   extension was active on in the last 28 days, through `storage.sync`.

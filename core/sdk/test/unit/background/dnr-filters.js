@@ -210,3 +210,53 @@ describe("DNR subscription updates", function() {
     });
   });
 });
+
+describe("DNR filters with an empty filter list", function() {
+  let dnrFilters;
+  let dynamicFiltersWrites;
+
+  beforeEach(async function() {
+    env.configure();
+    env.setFilterStorageSubscriptions([]);
+    dynamicFiltersWrites = 0;
+    env.setPrefs({
+      get dynamic_filters() {
+        return [];
+      },
+      set dynamic_filters(value) {
+        dynamicFiltersWrites++;
+      }
+    });
+    env.navigator.locks = {
+      request: async(name, callback) => callback()
+    };
+    // Needed to load dnr-filters.js: the WebExtension polyfill checks
+    // `chrome.runtime.id` and browser detection reads the user agent.
+    global.chrome = {runtime: {id: "test-extension"}};
+    env.navigator.userAgent = "Chrome/130.0.0.0";
+    Object.assign(env.browser.declarativeNetRequest, {
+      async getDynamicRules() {
+        return [];
+      },
+      async getSessionRules() {
+        return [];
+      },
+      async updateDynamicRules() {}
+    });
+    dnrFilters = await mock("dnr-filters.js", ["#adblockpluscore"]);
+  });
+
+  afterEach(function() {
+    delete global.chrome;
+  });
+
+  // The tab navigation and tab close handlers in filters.js call
+  // `filters.remove([])` for tabs without tab-scoped filters.
+  it("does not write dynamic filters to storage", async function() {
+    await dnrFilters.removeOrDisableFilters([], true);
+    await dnrFilters.removeOrDisableFilters([], false);
+    await dnrFilters.enableFilters([]);
+
+    expect(dynamicFiltersWrites).toBe(0);
+  });
+});
