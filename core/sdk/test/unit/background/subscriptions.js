@@ -691,4 +691,110 @@ describe("EWE.subscriptions", function() {
       expect(subscription.disabled).toBe(true);
     });
   });
+
+  describe("rulesetEnabled", function() {
+    const OTHER_URL = "https://example.com/other.txt";
+
+    beforeEach(function() {
+      setupDnrSubscription();
+      env.setRecommendations([{id: RULESET_ID, url: SUBSCRIPTION_URL}]);
+    });
+
+    describe("getSubscriptions()", function() {
+      it("reports a ruleset the browser has enabled", async function() {
+        env.browser.declarativeNetRequest.getEnabledRulesets =
+          () => Promise.resolve([RULESET_ID]);
+
+        expect(await subscriptions.getSubscriptions()).toEqual([
+          expect.objectContaining({
+            url: SUBSCRIPTION_URL,
+            enabled: true,
+            rulesetEnabled: true
+          })
+        ]);
+      });
+
+      it("reports a ruleset the browser hasn't enabled", async function() {
+        expect(await subscriptions.getSubscriptions()).toEqual([
+          expect.objectContaining({
+            url: SUBSCRIPTION_URL,
+            enabled: true,
+            rulesetEnabled: false
+          })
+        ]);
+      });
+
+      it("leaves it out for a subscription without a bundled ruleset", async function() {
+        env.browser.runtime.manifest.declarative_net_request.rule_resources =
+          [];
+
+        let [subscription] = await subscriptions.getSubscriptions();
+        expect(subscription).not.toHaveProperty("rulesetEnabled");
+      });
+
+      it("leaves it out on Manifest V2", async function() {
+        delete env.browser.declarativeNetRequest;
+
+        let [subscription] = await subscriptions.getSubscriptions();
+        expect(subscription).not.toHaveProperty("rulesetEnabled");
+      });
+
+      it("leaves it out if the enabled rulesets can't be read", async function() {
+        env.browser.declarativeNetRequest.getEnabledRulesets =
+          () => Promise.reject(new Error("DNR error"));
+
+        let [subscription] = await subscriptions.getSubscriptions();
+        expect(subscription).toEqual(
+          expect.objectContaining({url: SUBSCRIPTION_URL, enabled: true})
+        );
+        expect(subscription).not.toHaveProperty("rulesetEnabled");
+      });
+    });
+
+    describe("getLedger()", function() {
+      const BUNDLED_ENTRY = {state: "enabled", reason: "default", ts: 1};
+      const OTHER_ENTRY = {state: "removed", reason: "user_action", ts: 2};
+
+      beforeEach(async function() {
+        await env.browser.storage.local.set({
+          [LEDGER_KEY]: {
+            [SUBSCRIPTION_URL]: BUNDLED_ENTRY,
+            [OTHER_URL]: OTHER_ENTRY
+          }
+        });
+      });
+
+      it("reports a ruleset the browser has enabled", async function() {
+        env.browser.declarativeNetRequest.getEnabledRulesets =
+          () => Promise.resolve([RULESET_ID]);
+
+        expect(await subscriptions.getLedger()).toEqual(
+          expect.arrayContaining([
+            {url: SUBSCRIPTION_URL, ...BUNDLED_ENTRY, rulesetEnabled: true},
+            {url: OTHER_URL, ...OTHER_ENTRY}
+          ])
+        );
+      });
+
+      it("reports a ruleset the browser hasn't enabled", async function() {
+        expect(await subscriptions.getLedger()).toEqual(
+          expect.arrayContaining([
+            {url: SUBSCRIPTION_URL, ...BUNDLED_ENTRY, rulesetEnabled: false},
+            {url: OTHER_URL, ...OTHER_ENTRY}
+          ])
+        );
+      });
+
+      it("leaves it out on Manifest V2", async function() {
+        delete env.browser.declarativeNetRequest;
+
+        expect(await subscriptions.getLedger()).toEqual(
+          expect.arrayContaining([
+            {url: SUBSCRIPTION_URL, ...BUNDLED_ENTRY},
+            {url: OTHER_URL, ...OTHER_ENTRY}
+          ])
+        );
+      });
+    });
+  });
 });

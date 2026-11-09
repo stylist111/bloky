@@ -18,8 +18,8 @@
 import browser from "./browser.js";
 
 import {validate as validateSubscriptions} from "./subscriptions-validator.js";
-import {rulesetExistsInManifest, getFilterText, sumRuleCounts}
-  from "./subscriptions-utils.js";
+import {rulesetExistsInManifest, getFilterText, sumRuleCounts,
+        getEnabledRulesetIds} from "./subscriptions-utils.js";
 import {Subscription, CountableSubscription, RegularSubscription,
         FullUpdatableSubscription, SpecialSubscription,
         DiffUpdatableSubscription}
@@ -835,6 +835,13 @@ export default {
    *   not updatable.
    * @property {boolean} enabled Indicates whether this subscription will
    *                             be applied.
+   * @property {?boolean} rulesetEnabled Whether the browser reports the
+   *   subscription's static ruleset as enabled. Only on Manifest V3, only
+   *   for subscriptions bundled with the extension, and only on the
+   *   subscriptions returned by `getSubscriptions()`. An enabled
+   *   subscription with `rulesetEnabled: false` has none of its static
+   *   network-blocking rules applied, e.g. because its ruleset didn't fit
+   *   the static rule limit shared by all extensions.
    * @property {?number} expires Epoch time when the subscription must be
    *                             downloaded (downloadable subscriptions
    *                             only).
@@ -970,9 +977,13 @@ export default {
    * @return {Promise<Array<Subscription>>}
    */
   async getSubscriptions() {
+    const enabledRulesetIds = await getEnabledRulesetIds();
     const subscriptions = getSubscriptions();
     return subscriptions.map(each => {
       delete each.downloadable; // deprecated
+      if (enabledRulesetIds && rulesetExistsInManifest(each.id)) {
+        each.rulesetEnabled = enabledRulesetIds.includes(each.id);
+      }
       return each;
     });
   },
@@ -1078,6 +1089,10 @@ export default {
    *                           `REASONS`.
    * @property {number} ts Epoch time in milliseconds when the change was
    *                       recorded.
+   * @property {?boolean} rulesetEnabled Whether the browser reports the
+   *   subscription's static ruleset as enabled. Only on Manifest V3, and only
+   *   for subscriptions bundled with the extension. Worked out from the
+   *   browser when the ledger is read, not recorded in it.
    */
 
   /**

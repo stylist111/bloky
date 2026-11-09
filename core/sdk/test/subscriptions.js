@@ -872,6 +872,96 @@ describe("Subscriptions", function() {
     });
   });
 
+  describe("rulesetEnabled", function() {
+    beforeEach(async function() {
+      await EWE.testing._resetSubscriptionLedger();
+    });
+
+    it("reports whether the browser has enabled a bundled subscription's ruleset", async function() {
+      if (!isMV3()) {
+        this.skip();
+      }
+      setMinTimeout(this, 10000);
+
+      await EWE.subscriptions.add(VALID_SUBSCRIPTION_URL);
+      expect(await EWE.subscriptions.getSubscriptions()).toEqual([
+        expect.objectContaining({
+          url: VALID_SUBSCRIPTION_URL,
+          enabled: true,
+          rulesetEnabled: true
+        })
+      ]);
+      expect(await EWE.subscriptions.getLedger()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            url: VALID_SUBSCRIPTION_URL,
+            state: "enabled",
+            rulesetEnabled: true
+          })
+        ])
+      );
+
+      // The browser can drop a ruleset behind the extension's back, e.g.
+      // when it doesn't fit the static rule limit shared by all extensions.
+      await DNR.updateEnabledRulesets({
+        disableRulesetIds: [subTestCustom1.id]
+      });
+      try {
+        expect(await EWE.subscriptions.getSubscriptions()).toEqual([
+          expect.objectContaining({
+            url: VALID_SUBSCRIPTION_URL,
+            enabled: true,
+            rulesetEnabled: false
+          })
+        ]);
+        expect(await EWE.subscriptions.getLedger()).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              url: VALID_SUBSCRIPTION_URL,
+              state: "enabled",
+              rulesetEnabled: false
+            })
+          ])
+        );
+      }
+      finally {
+        await DNR.updateEnabledRulesets({
+          enableRulesetIds: [subTestCustom1.id]
+        });
+      }
+    });
+
+    it("is left out for a subscription without a bundled ruleset", async function() {
+      if (!isMV3()) {
+        this.skip();
+      }
+
+      await EWE.subscriptions.add(USER_SUBSCRIPTION_URL);
+
+      let [subscription] = await EWE.subscriptions.getSubscriptions();
+      expect(subscription.url).toEqual(USER_SUBSCRIPTION_URL);
+      expect(subscription).not.toHaveProperty("rulesetEnabled");
+      let [entry] = await EWE.subscriptions.getLedger();
+      expect(entry.url).toEqual(USER_SUBSCRIPTION_URL);
+      expect(entry).not.toHaveProperty("rulesetEnabled");
+    });
+
+    it("is left out on Manifest V2", async function() {
+      if (isMV3()) {
+        this.skip();
+      }
+
+      await EWE.subscriptions.add(VALID_SUBSCRIPTION_URL);
+
+      let [subscription] = await EWE.subscriptions.getSubscriptions();
+      expect(subscription.url).toEqual(VALID_SUBSCRIPTION_URL);
+      expect(subscription).not.toHaveProperty("rulesetEnabled");
+      let [entry] = await EWE.subscriptions.getLedger();
+      expect(entry.url).toEqual(VALID_SUBSCRIPTION_URL);
+      expect(entry).not.toHaveProperty("rulesetEnabled");
+    });
+  });
+
   describe("Subscription ledger", function() {
     const LEDGER_KEY = "ewe:subscriptionLedger";
 

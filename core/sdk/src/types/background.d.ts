@@ -406,6 +406,13 @@ export interface SubscriptionLedgerEntry {
    * Epoch time in milliseconds when the change was recorded.
    */
   ts: number;
+  /**
+   * Whether the browser reports the subscription's static ruleset as enabled.
+   * Only on Manifest V3, and only for subscriptions bundled with the
+   * extension. Worked out from the browser when the ledger is read, not
+   * recorded in it.
+   */
+  rulesetEnabled?: boolean;
 }
 
 /**
@@ -446,6 +453,15 @@ export interface Subscription {
    * Indicates whether this subscription will be applied.
    */
   enabled: boolean;
+  /**
+   * Whether the browser reports the subscription's static ruleset as enabled.
+   * Only on Manifest V3, only for subscriptions bundled with the extension,
+   * and only on the subscriptions returned by `getSubscriptions()`. An
+   * enabled subscription with `rulesetEnabled: false` has none of its static
+   * network-blocking rules applied, e.g. because its ruleset didn't fit the
+   * static rule limit shared by all extensions.
+   */
+  rulesetEnabled?: boolean;
   /**
    * Epoch time when the subscription must be downloaded (downloadble
    * subscriptions only).

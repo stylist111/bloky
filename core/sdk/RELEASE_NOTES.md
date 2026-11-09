@@ -1,5 +1,17 @@
 # Unreleased
 
+- Added the `rulesetEnabled` property to the subscriptions returned by
+  `subscriptions.getSubscriptions()` and to the entries returned by
+  `subscriptions.getLedger()` on Manifest V3. For subscriptions bundled with
+  the extension, it reports whether the browser has actually enabled their
+  static ruleset. An enabled subscription with `rulesetEnabled: false` has
+  none of its static network-blocking rules applied, which happens when its
+  ruleset doesn't fit the static rule limit that all extensions share. The
+  property is worked out from the browser on every call rather than stored,
+  so it can't go stale, and it isn't part of subscription events. The
+  `filter_lists_ledger` client attribute reports the same for those filter
+  lists, by appending `:ruleset_enabled` or `:ruleset_disabled` to their
+  values.
 - Added the `available_static_rule_count` and `enabled_static_rule_count`
   client attributes to the CDP and telemetry pings on Manifest V3. They report
   how many static rules the browser still lets the extension enable, and how

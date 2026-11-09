@@ -68,6 +68,7 @@ describe("Client attributes", function() {
 
   beforeEach(async function() {
     env.configure();
+    env.setRecommendations([]);
     global.__facts = {};
     clientAttributes = await mock("telemetry/client-attributes.js");
   });
@@ -264,6 +265,95 @@ describe("Client attributes", function() {
       expect(attributes).toEqual(
         expect.arrayContaining([{key: "filter_lists", values: ["abc"]}])
       );
+    });
+  });
+
+  describe("ruleset state", function() {
+    const EASYLIST_ID = "easylist";
+    const EASYLIST_GERMANY_ID = "easylistgermany";
+    const ANTI_CV_ID = "abp-filters-anti-cv";
+
+    function setBundledRulesets(recommendations) {
+      env.setRecommendations(recommendations);
+      env.browser.runtime.manifest.declarative_net_request.rule_resources =
+        recommendations.map(({id}) => ({id}));
+    }
+
+    beforeEach(async function() {
+      setBundledRulesets([
+        {id: EASYLIST_ID, url: EASYLIST_MV3, ruleCount: 46116},
+        {id: ANTI_CV_ID, url: ANTI_CV_MV3, ruleCount: 2153}
+      ]);
+      env.browser.declarativeNetRequest.getEnabledRulesets =
+        async() => [ANTI_CV_ID];
+      await setLedger({
+        [EASYLIST_MV3]: {state: "enabled", reason: "default", ts: 1},
+        [ANTI_CV_MV3]: {state: "enabled", reason: "default", ts: 1},
+        [ANTI_CV_MV2]: {state: "removed", reason: "migration", ts: 1}
+      });
+    });
+
+    it("reports whether the browser has enabled the ruleset of bundled filter lists", async function() {
+      expect(await getFilterListsLedger()).toEqual(await expectedValues({
+        [EASYLIST_MV3]: "enabled:default:ruleset_disabled",
+        [ANTI_CV_MV3]: "enabled:default:ruleset_enabled",
+        [ANTI_CV_MV2]: "removed:migration"
+      }));
+    });
+
+    it("reports the ruleset of the subscribed EasyList variant", async function() {
+      setBundledRulesets([
+        {id: EASYLIST_ID, url: EASYLIST_MV3},
+        {id: EASYLIST_GERMANY_ID, url: EASYLIST_GERMANY_MV3}
+      ]);
+      env.browser.declarativeNetRequest.getEnabledRulesets =
+        async() => [EASYLIST_GERMANY_ID];
+      await setLedger({
+        [EASYLIST_MV3]: {state: "removed", reason: "user_action", ts: 2},
+        [EASYLIST_GERMANY_MV3]: {state: "enabled", reason: "user_action", ts: 1}
+      });
+
+      expect(await getFilterListsLedger()).toEqual(await expectedValues({
+        [EASYLIST_MV3]: "enabled:user_action:ruleset_enabled"
+      }));
+    });
+
+    it("leaves the ruleset state out of filter lists without a bundled ruleset", async function() {
+      env.browser.runtime.manifest.declarative_net_request.rule_resources =
+        [];
+
+      expect(await getFilterListsLedger()).toEqual(await expectedValues({
+        [EASYLIST_MV3]: "enabled:default",
+        [ANTI_CV_MV3]: "enabled:default",
+        [ANTI_CV_MV2]: "removed:migration"
+      }));
+    });
+
+    it("leaves the ruleset state out on Manifest V2", async function() {
+      delete env.browser.declarativeNetRequest;
+
+      expect(await getFilterListsLedger()).toEqual(await expectedValues({
+        [EASYLIST_MV3]: "enabled:default",
+        [ANTI_CV_MV3]: "enabled:default",
+        [ANTI_CV_MV2]: "removed:migration"
+      }));
+    });
+
+    it("leaves the ruleset state and the static rule counts out if the enabled rulesets can't be read", async function() {
+      env.browser.declarativeNetRequest.getEnabledRulesets = async() => {
+        throw new Error("DNR error");
+      };
+
+      const attributes = await clientAttributes.buildClientAttributes();
+      const keys = attributes.map(a => a.key);
+      expect(keys).not.toContain("available_static_rule_count");
+      expect(keys).not.toContain("enabled_static_rule_count");
+      const ledger = attributes.find(a => a.key === "filter_lists_ledger");
+      expect(ledger.values).toEqual(await expectedValues({
+        [EASYLIST_MV3]: "enabled:default",
+        [ANTI_CV_MV3]: "enabled:default",
+        [ANTI_CV_MV2]: "removed:migration"
+      }));
     });
   });
 });

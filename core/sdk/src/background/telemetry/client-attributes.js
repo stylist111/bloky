@@ -24,7 +24,8 @@ import {TRACKED_URLS, toTrackedFilterListUrl}
 import sentry from "../sentry.js";
 import {STATES, getEntries as getLedgerEntries}
   from "../subscription-ledger.js";
-import {sumRuleCounts} from "../subscriptions-utils.js";
+import {sumRuleCounts, getEnabledRulesetIds}
+  from "../subscriptions-utils.js";
 
 /**
  * Rounds a value to a single significant figure.
@@ -65,7 +66,9 @@ function pickLedgerEntry(current, candidate) {
 /**
  * Builds the subscription ledger values of the filter lists included in
  * telemetry, as `<hash>:<state>:<reason>`, or `<hash>:absent` for the ones
- * that have no ledger entry.
+ * that have no ledger entry. When the ledger says whether the browser has
+ * enabled a filter list's bundled ruleset, `:ruleset_enabled` or
+ * `:ruleset_disabled` is appended to its value.
  *
  * @returns {Promise<string[]|undefined>} The sorted values, or undefined if
  *   the ledger couldn't be read.
@@ -93,7 +96,14 @@ async function buildFilterListsLedger() {
   const values = await Promise.all([...TRACKED_URLS].map(async url => {
     const hash = await sha256Prefix(url);
     const entry = entriesByTrackedUrl.get(url);
-    return entry ? `${hash}:${entry.state}:${entry.reason}` : `${hash}:absent`;
+    if (!entry) {
+      return `${hash}:absent`;
+    }
+    let value = `${hash}:${entry.state}:${entry.reason}`;
+    if (typeof entry.rulesetEnabled == "boolean") {
+      value += entry.rulesetEnabled ? ":ruleset_enabled" : ":ruleset_disabled";
+    }
+    return value;
   }));
   return values.sort();
 }
@@ -108,14 +118,13 @@ async function buildFilterListsLedger() {
  *   didn't report a number.
  */
 async function getStaticRuleCapacity() {
-  if (!browser.declarativeNetRequest) {
+  const enabledRulesetIds = await getEnabledRulesetIds();
+  if (!enabledRulesetIds) {
     return;
   }
   try {
-    const [available, enabledRulesetIds] = await Promise.all([
-      browser.declarativeNetRequest.getAvailableStaticRuleCount(),
-      browser.declarativeNetRequest.getEnabledRulesets()
-    ]);
+    const available =
+      await browser.declarativeNetRequest.getAvailableStaticRuleCount();
     if (typeof available != "number") {
       return;
     }

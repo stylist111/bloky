@@ -1117,6 +1117,19 @@ describe("CDP", function() {
       else {
         expect(ruleCapacityAttributes).toEqual([]);
       }
+
+      const filterListsLedger = payload.client_attributes.find(
+        ({key}) => key == "filter_lists_ledger"
+      );
+      const rulesetState = isMV3() ? "(:ruleset_(enabled|disabled))?" : "";
+      const ledgerValue = new RegExp(
+        `^[0-9a-f]{12}:(absent|(enabled|disabled|removed):[a-z_]+${rulesetState})$`
+      );
+      expect(filterListsLedger).toBeDefined();
+      expect(filterListsLedger.values.length).toBeGreaterThan(0);
+      for (const value of filterListsLedger.values) {
+        expect(value).toMatch(ledgerValue);
+      }
     });
 
     describe("ping_id_mint_count", function() {
