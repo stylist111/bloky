@@ -1,5 +1,7 @@
 # Unreleased
 
+# 4.51.0 - 2026-11-10
+
 - Added extension install time to the uninstall URL.
 
 # 4.50.0 - 2026-11-03

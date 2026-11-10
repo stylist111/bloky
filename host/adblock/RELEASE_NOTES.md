@@ -1,5 +1,9 @@
 # Unreleased
 
+# 6.53.0 - 2026-11-10
+
+This release contains only minor updates and under-the-hood changes.
+
 # 6.52.0 - 2026-11-03
 
 - Fixed users who upgraded from a Manifest V2 build, mostly on Edge, being
