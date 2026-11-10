@@ -427,4 +427,34 @@ describe("Cohort Data Validation", function () {
       [],
     );
   });
+
+  it("validates customAllowlistingFiltersCount with valid operators", async function () {
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: [
+        {
+          name: "allowlisting filters cohort",
+          conditions: {
+            all: [
+              {
+                fact: "customAllowlistingFiltersCount",
+                operator: "greaterThanInclusive",
+                value: 2,
+              },
+              {
+                fact: "customAllowlistingFiltersCount",
+                operator: "lessThanInclusive",
+                value: 3,
+              },
+            ],
+          },
+          event: { type: "allowlistingFiltersCohort" },
+        },
+      ],
+    };
+    const result = validateRemoteConfig(data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual([]);
+  });
 });

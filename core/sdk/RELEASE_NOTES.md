@@ -1,5 +1,9 @@
 # Unreleased
 
+- Added the `customAllowlistingFiltersCount` fact to the `Facts` type and to
+  the `facts_snapshot` event schema. Hosts provide it as the number of active
+  allowlisting filters the user added themselves, excluding filters added
+  automatically, e.g. by filter experiments.
 - Added the `rulesetEnabled` property to the subscriptions returned by
   `subscriptions.getSubscriptions()` and to the entries returned by
   `subscriptions.getLedger()` on Manifest V3. For subscriptions bundled with

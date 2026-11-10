@@ -16,9 +16,29 @@
  */
 
 import * as ewe from "@eyeo/webext-ad-filtering-solution";
+import type { FilterWithMetadata } from "@eyeo/webext-ad-filtering-solution";
+import { ORIGIN_ID as EXPERIMENT_FILTER_ORIGIN } from "@eyeo-fragments/filter-experiments/shared";
 import { hasActiveLicense } from "~/premium/background";
 import { Prefs } from "../../../adblockpluschrome/lib/prefs.js";
 import { getFacts, start } from "./facts";
+
+function userFilter(
+  text: string,
+  type: string,
+  overrides: Partial<FilterWithMetadata> = {}
+): FilterWithMetadata {
+  return {
+    text,
+    enabled: true,
+    slow: false,
+    type,
+    thirdParty: null,
+    selector: null,
+    csp: null,
+    isAddHeader: false,
+    ...overrides
+  };
+}
 
 jest.mock("@eyeo/webext-ad-filtering-solution", () => ({
   filters: {
@@ -125,6 +145,42 @@ describe("getFacts", () => {
     ]);
     const facts = await getFacts();
     expect(facts.customFiltersCount).toBe(1);
+  });
+
+  it("returns customAllowlistingFiltersCount for enabled allowlisting filters the user added", async () => {
+    (ewe.filters.getUserFilters as jest.Mock).mockResolvedValue([
+      userFilter("@@||example.com^$document", "allowing", {
+        metadata: { origin: "popup" }
+      }),
+      userFilter("@@||example.org^$document", "allowing", {
+        metadata: { origin: "web" }
+      }),
+      userFilter("@@||example.net^$document", "allowing"),
+      userFilter("@@||example.info^$document", "allowing", {
+        enabled: false
+      }),
+      userFilter("||example.com^", "blocking", {
+        metadata: { origin: "popup" }
+      })
+    ]);
+    const facts = await getFacts();
+    expect(facts.customAllowlistingFiltersCount).toBe(3);
+  });
+
+  it("does not count allowlisting filters added automatically", async () => {
+    (ewe.filters.getUserFilters as jest.Mock).mockResolvedValue([
+      userFilter("@@||example.com^$document", "allowing", {
+        metadata: { origin: EXPERIMENT_FILTER_ORIGIN, flagId: "some-flag" }
+      }),
+      userFilter("@@||youtube.com^$document", "allowing", {
+        metadata: { origin: "yt-auto", expiresByTabId: 1 }
+      }),
+      userFilter("@@||example.org^$document", "allowing", {
+        metadata: { origin: "some-other-fragment" }
+      })
+    ]);
+    const facts = await getFacts();
+    expect(facts.customAllowlistingFiltersCount).toBe(0);
   });
 });
 

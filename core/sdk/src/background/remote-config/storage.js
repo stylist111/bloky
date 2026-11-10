@@ -344,6 +344,9 @@ async function getDefaultFacts() {
  * @property {number} blockedCount - The number of ads blocked by the extension.
  * @property {number} customFiltersCount - The number of active custom
  *    (user-added) filters.
+ * @property {number} customAllowlistingFiltersCount - The number of active
+ *    allowlisting filters the user added themselves, excluding filters added
+ *    automatically (e.g. by filter experiments).
  * @property {number} dynamicRuleCount - The number of active dynamic
  *    declarative net request rules (MV3 only).
  * @property {number} staticRuleCount - The number of enabled static

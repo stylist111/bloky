@@ -598,6 +598,12 @@ export interface Facts {
    */
   customFiltersCount?: number;
   /**
+   * The number of active allowlisting filters the user added themselves
+   * (through the popup, one-click allowlisting or the options page),
+   * excluding filters added by filter experiments.
+   */
+  customAllowlistingFiltersCount?: number;
+  /**
    * The number of active dynamic declarative net request rules (MV3 only).
    */
   dynamicRuleCount?: number;

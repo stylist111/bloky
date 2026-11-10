@@ -21,12 +21,9 @@ import { FilterOrigin } from "../../filters/shared";
 import { createFilterMetaData } from "~/utilities/background/bg-functions";
 import { Prefs } from "~/alias/prefs";
 import { initialize } from "~/alias/subscriptionInit";
+import { pausedFilterText1, pausedFilterText2 } from "../shared";
 
 const pausedKey = "paused";
-// white-list all blocking requests regardless of frame / document, but still allows element hiding
-const pausedFilterText1 = "@@*";
-// white-list all documents, which prevents element hiding
-const pausedFilterText2 = "@@*$document";
 
 const createDomainAllowlistRule = function (domain: string): string {
   return `@@||${domain}^$document`;

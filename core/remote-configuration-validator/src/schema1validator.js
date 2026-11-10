@@ -96,6 +96,14 @@ const validOperatorsByFact = {
     "greaterThan",
     "greaterThanInclusive",
   ],
+  customAllowlistingFiltersCount: [
+    "equal",
+    "notEqual",
+    "lessThan",
+    "lessThanInclusive",
+    "greaterThan",
+    "greaterThanInclusive",
+  ],
   dynamicRuleCount: [
     "equal",
     "notEqual",

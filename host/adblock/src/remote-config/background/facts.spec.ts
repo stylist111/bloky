@@ -17,8 +17,29 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as ewe from "@eyeo/webext-ad-filtering-solution";
+import type { FilterWithMetadata } from "@eyeo/webext-ad-filtering-solution";
+import { ORIGIN_ID as EXPERIMENT_FILTER_ORIGIN } from "@eyeo-fragments/filter-experiments/shared";
 import { Prefs } from "~/alias/prefs";
+import { pausedFilterText1, pausedFilterText2 } from "../../pause/shared";
 import { getFacts, start } from "./facts";
+
+function userFilter(
+  text: string,
+  type: string,
+  overrides: Partial<FilterWithMetadata> = {},
+): FilterWithMetadata {
+  return {
+    text,
+    enabled: true,
+    slow: false,
+    type,
+    thirdParty: null,
+    selector: null,
+    csp: null,
+    isAddHeader: false,
+    ...overrides,
+  };
+}
 
 const mockLicense = vi.hoisted(() => ({
   ready: vi.fn(),
@@ -139,6 +160,43 @@ describe("getFacts", () => {
     ]);
     const facts = await getFacts();
     expect(facts.customFiltersCount).toBe(1);
+  });
+
+  it("returns customAllowlistingFiltersCount for enabled allowlisting filters the user added", async () => {
+    vi.mocked(ewe.filters.getUserFilters).mockResolvedValue([
+      userFilter("@@||example.com^$document", "allowing", { metadata: { origin: "popup" } }),
+      userFilter("@@||example.org^$document", "allowing", { metadata: { origin: "web" } }),
+      userFilter("@@||example.net^$document", "allowing"),
+      userFilter("@@||example.info^$document", "allowing", { enabled: false }),
+      userFilter("||example.com^", "blocking", { metadata: { origin: "popup" } }),
+    ]);
+    const facts = await getFacts();
+    expect(facts.customAllowlistingFiltersCount).toBe(3);
+  });
+
+  it("does not count allowlisting filters added automatically", async () => {
+    vi.mocked(ewe.filters.getUserFilters).mockResolvedValue([
+      userFilter("@@||example.com^$document", "allowing", {
+        metadata: { origin: EXPERIMENT_FILTER_ORIGIN, flagId: "some-flag" },
+      }),
+      userFilter("@@||youtube.com^$document", "allowing", {
+        metadata: { origin: "yt-auto", expiresByTabId: 1 },
+      }),
+      userFilter("@@||example.org^$document", "allowing", {
+        metadata: { origin: "some-other-fragment" },
+      }),
+    ]);
+    const facts = await getFacts();
+    expect(facts.customAllowlistingFiltersCount).toBe(0);
+  });
+
+  it("does not count the filters added by pausing AdBlock", async () => {
+    vi.mocked(ewe.filters.getUserFilters).mockResolvedValue([
+      userFilter(pausedFilterText1, "allowing"),
+      userFilter(pausedFilterText2, "allowing"),
+    ]);
+    const facts = await getFacts();
+    expect(facts.customAllowlistingFiltersCount).toBe(0);
   });
 });
 

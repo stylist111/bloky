@@ -823,6 +823,10 @@ export default {
             description: "The number of dynamic DNR rules (MV3 only)",
             type: "number"
           },
+          customAllowlistingFiltersCount: {
+            description: "The number of active allowlisting filters the user added themselves, excluding filters added automatically (e.g. by filter experiments)",
+            type: "number"
+          },
           staticRuleCount: {
             description: "The number of static DNR rules (MV3 only)",
             type: ["number", "null"]
