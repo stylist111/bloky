@@ -1,388 +1,311 @@
 {
   "https://easylist-downloads.adblockplus.org/exceptionrules.txt": {
     "id": "0798B6A2-94A4-4ADF-89ED-BEC112FC4C7F",
-    "adblockId": "acceptable_ads",
-    "index": 1
+    "adblockId": "acceptable_ads"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules.txt": {
     "id": "0798B6A2-94A4-4ADF-89ED-BEC112FC4C7F",
-    "adblockId": "acceptable_ads",
-    "index": 1
+    "adblockId": "acceptable_ads"
   },
   "https://easylist-downloads.adblockplus.org/exceptionrules-privacy-friendly.txt": {
     "id": "F12E0801-A00B-49DE-B1E3-52C9C4F90C8C",
-    "adblockId": "acceptable_ads_privacy",
-    "index": 2
+    "adblockId": "acceptable_ads_privacy"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules-privacy-friendly.txt": {
     "id": "F12E0801-A00B-49DE-B1E3-52C9C4F90C8C",
-    "adblockId": "acceptable_ads_privacy",
-    "index": 2
+    "adblockId": "acceptable_ads_privacy"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/adblock_premium.txt": {
     "id": "CDAD4CF5-2706-42CB-B404-F5B9B61B8CAA",
     "mv2URL": "https://easylist-downloads.adblockplus.org/adblock_premium.txt",
-    "adblockId": "distraction-control",
-    "index": 4
+    "adblockId": "distraction-control"
   },
   "https://easylist-downloads.adblockplus.org/adblock_premium.txt": {
     "id": "CDAD4CF5-2706-42CB-B404-F5B9B61B8CAA",
     "mv2URL": "https://easylist-downloads.adblockplus.org/adblock_premium.txt",
-    "adblockId": "distraction-control",
-    "index": 4
+    "adblockId": "distraction-control"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/nocoin.txt": {
     "adblockId": "bitcoin_mining_protection",
-    "id": "9CC3AF4D-EB89-4100-97C6-4EEE4F8A2E82",
-    "index": 8
+    "id": "9CC3AF4D-EB89-4100-97C6-4EEE4F8A2E82"
   },
   "https://raw.githubusercontent.com/hoshsadiq/adblock-nocoin-list/master/nocoin.txt": {
     "adblockId": "bitcoin_mining_protection",
-    "id": "9CC3AF4D-EB89-4100-97C6-4EEE4F8A2E82",
-    "index": 8
+    "id": "9CC3AF4D-EB89-4100-97C6-4EEE4F8A2E82"
   },
   "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt": {
-    "adblockId": "warning_removal",
-    "index": 9
+    "adblockId": "warning_removal"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/abpindo+easylist.txt": {
     "id": "B7D76369-DD19-4602-80E8-2E32DDB490AC",
-    "adblockId": "easylist_plus_indonesian",
-    "index": 13
+    "adblockId": "easylist_plus_indonesian"
   },
   "https://easylist-downloads.adblockplus.org/abpindo+easylist.txt": {
     "id": "B7D76369-DD19-4602-80E8-2E32DDB490AC",
-    "adblockId": "easylist_plus_indonesian",
-    "index": 13
+    "adblockId": "easylist_plus_indonesian"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/abpvn+easylist.txt": {
     "id": "1C571EC7-6E52-47CC-B04A-4B3008D0AEBE",
-    "adblockId": "easylist_plus_vietnamese",
-    "index": 14
+    "adblockId": "easylist_plus_vietnamese"
   },
   "https://easylist-downloads.adblockplus.org/abpvn+easylist.txt": {
     "id": "1C571EC7-6E52-47CC-B04A-4B3008D0AEBE",
-    "adblockId": "easylist_plus_vietnamese",
-    "index": 14
+    "adblockId": "easylist_plus_vietnamese"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/bulgarian_list+easylist.txt": {
     "id": "E22C3B40-DC90-49D7-8BF5-E60904AB159A",
-    "adblockId": "easylist_plus_bulgarian",
-    "index": 15
+    "adblockId": "easylist_plus_bulgarian"
   },
   "https://easylist-downloads.adblockplus.org/bulgarian_list+easylist.txt": {
     "id": "E22C3B40-DC90-49D7-8BF5-E60904AB159A",
-    "adblockId": "easylist_plus_bulgarian",
-    "index": 15
+    "adblockId": "easylist_plus_bulgarian"
   },
   "https://easylist-downloads.adblockplus.org/easylist.txt": {
     "id": "8C13E995-8F06-4927-BEA7-6C845FB7EEBF",
-    "adblockId": "easylist",
-    "index": 16
+    "adblockId": "easylist"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easylist.txt": {
     "id": "8C13E995-8F06-4927-BEA7-6C845FB7EEBF",
-    "adblockId": "easylist",
-    "index": 16
+    "adblockId": "easylist"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easylistchina+easylist.txt": {
     "id": "9BD3EA2F-889D-4CC3-B680-CF484F2BD1B9",
-    "adblockId": "chinese",
-    "index": 17
+    "adblockId": "chinese"
   },
   "https://easylist-downloads.adblockplus.org/easylistchina+easylist.txt": {
     "id": "9BD3EA2F-889D-4CC3-B680-CF484F2BD1B9",
-    "adblockId": "chinese",
-    "index": 17
+    "adblockId": "chinese"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easylistczechslovak+easylist.txt": {
     "id": "4B6CE485-30AB-4213-AD17-504B3F2D2825",
-    "adblockId": "czech",
-    "index": 18
+    "adblockId": "czech"
   },
   "https://easylist-downloads.adblockplus.org/easylistczechslovak+easylist.txt": {
     "id": "4B6CE485-30AB-4213-AD17-504B3F2D2825",
-    "adblockId": "czech",
-    "index": 18
+    "adblockId": "czech"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easylistdutch+easylist.txt": {
     "id": "A4B88FB6-E5E5-417F-8A49-20B8244995FD",
-    "adblockId": "dutch",
-    "index": 19
+    "adblockId": "dutch"
   },
   "https://easylist-downloads.adblockplus.org/easylistdutch+easylist.txt": {
     "id": "A4B88FB6-E5E5-417F-8A49-20B8244995FD",
-    "adblockId": "dutch",
-    "index": 19
+    "adblockId": "dutch"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easylistgermany+easylist.txt": {
     "id": "0CD3D105-D3B3-4652-8489-94163DE9A08F",
-    "adblockId": "easylist_plus_german",
-    "index": 20
+    "adblockId": "easylist_plus_german"
   },
   "https://easylist-downloads.adblockplus.org/easylistgermany+easylist.txt": {
     "id": "0CD3D105-D3B3-4652-8489-94163DE9A08F",
-    "adblockId": "easylist_plus_german",
-    "index": 20
+    "adblockId": "easylist_plus_german"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/israellist+easylist.txt": {
     "id": "07549D8B-F06F-4D9D-A567-929AA59E9D1D",
-    "adblockId": "israeli",
-    "index": 21
+    "adblockId": "israeli"
   },
   "https://easylist-downloads.adblockplus.org/israellist+easylist.txt": {
     "id": "07549D8B-F06F-4D9D-A567-929AA59E9D1D",
-    "adblockId": "israeli",
-    "index": 21
+    "adblockId": "israeli"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easylistitaly+easylist.txt": {
     "id": "BBC07C05-66F1-42EC-BD4D-7AD495FAC84B",
-    "adblockId": "italian",
-    "index": 22
+    "adblockId": "italian"
   },
   "https://easylist-downloads.adblockplus.org/easylistitaly+easylist.txt": {
     "id": "BBC07C05-66F1-42EC-BD4D-7AD495FAC84B",
-    "adblockId": "italian",
-    "index": 22
+    "adblockId": "italian"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easylistlithuania+easylist.txt": {
     "id": "CBE50FA2-DE3F-480C-B1D7-04289391C033",
-    "adblockId": "easylist_plus_lithuania",
-    "index": 23
+    "adblockId": "easylist_plus_lithuania"
   },
   "https://easylist-downloads.adblockplus.org/easylistlithuania+easylist.txt": {
     "id": "CBE50FA2-DE3F-480C-B1D7-04289391C033",
-    "adblockId": "easylist_plus_lithuania",
-    "index": 23
+    "adblockId": "easylist_plus_lithuania"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easylistpolish+easylist.txt": {
     "id": "3D2C09D0-DF1C-4C8E-9947-A23DCEAF8F8B",
-    "adblockId": "easylist_plus_polish",
-    "index": 24
+    "adblockId": "easylist_plus_polish"
   },
   "https://easylist-downloads.adblockplus.org/easylistpolish+easylist.txt": {
     "id": "3D2C09D0-DF1C-4C8E-9947-A23DCEAF8F8B",
-    "adblockId": "easylist_plus_polish",
-    "index": 24
+    "adblockId": "easylist_plus_polish"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easylistportuguese+easylist.txt": {
     "id": "14DF7BE6-9675-4E07-987A-D8A1000F9FEF",
-    "adblockId": "easylist_plus_portuguese",
-    "index": 25
+    "adblockId": "easylist_plus_portuguese"
   },
   "https://easylist-downloads.adblockplus.org/easylistportuguese+easylist.txt": {
     "id": "14DF7BE6-9675-4E07-987A-D8A1000F9FEF",
-    "adblockId": "easylist_plus_portuguese",
-    "index": 25
+    "adblockId": "easylist_plus_portuguese"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easylistspanish+easylist.txt": {
     "id": "C3D13A19-3E8D-41F5-AD64-0F3B36DDE128",
-    "adblockId": "easylist_plus_spanish",
-    "index": 26
+    "adblockId": "easylist_plus_spanish"
   },
   "https://easylist-downloads.adblockplus.org/easylistspanish+easylist.txt": {
     "id": "C3D13A19-3E8D-41F5-AD64-0F3B36DDE128",
-    "adblockId": "easylist_plus_spanish",
-    "index": 26
+    "adblockId": "easylist_plus_spanish"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/indianlist+easylist.txt": {
     "id": "25A31255-AB36-48A4-9086-06192DE71119",
-    "adblockId": "easylist_plus_indian",
-    "index": 27
+    "adblockId": "easylist_plus_indian"
   },
   "https://easylist-downloads.adblockplus.org/indianlist+easylist.txt": {
     "id": "25A31255-AB36-48A4-9086-06192DE71119",
-    "adblockId": "easylist_plus_indian",
-    "index": 27
+    "adblockId": "easylist_plus_indian"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/koreanlist+easylist.txt": {
     "id": "2708BCB7-2E45-41BC-B517-1730CF532F89",
-    "adblockId": "easylist_plun_korean",
-    "index": 28
+    "adblockId": "easylist_plun_korean"
   },
   "https://easylist-downloads.adblockplus.org/koreanlist+easylist.txt": {
     "id": "2708BCB7-2E45-41BC-B517-1730CF532F89",
-    "adblockId": "easylist_plun_korean",
-    "index": 28
+    "adblockId": "easylist_plun_korean"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/latvianlist+easylist.txt": {
     "id": "950C88EA-2DD1-42E3-B2A2-2DF2ED15563A",
-    "adblockId": "latvian",
-    "index": 29
+    "adblockId": "latvian"
   },
   "https://easylist-downloads.adblockplus.org/latvianlist+easylist.txt": {
     "id": "950C88EA-2DD1-42E3-B2A2-2DF2ED15563A",
-    "adblockId": "latvian",
-    "index": 29
+    "adblockId": "latvian"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/liste_ar+liste_fr+easylist.txt": {
     "id": "684A25C6-6B5D-458A-8A2B-BAC0A12B0B15",
-    "adblockId": "easylist_plus_arabic_plus_french",
-    "index": 30
+    "adblockId": "easylist_plus_arabic_plus_french"
   },
   "https://easylist-downloads.adblockplus.org/liste_ar+liste_fr+easylist.txt": {
     "id": "684A25C6-6B5D-458A-8A2B-BAC0A12B0B15",
-    "adblockId": "easylist_plus_arabic_plus_french",
-    "index": 30
+    "adblockId": "easylist_plus_arabic_plus_french"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/liste_fr+easylist.txt": {
     "id": "2CEA1481-C29C-44F1-A084-A2A019533797",
-    "adblockId": "easylist_plus_french",
-    "index": 31
+    "adblockId": "easylist_plus_french"
   },
   "https://easylist-downloads.adblockplus.org/liste_fr+easylist.txt": {
     "id": "2CEA1481-C29C-44F1-A084-A2A019533797",
-    "adblockId": "easylist_plus_french",
-    "index": 31
+    "adblockId": "easylist_plus_french"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/ruadlist+easylist.txt": {
     "id": "1B5F78CA-8B30-4BDF-B0A3-451CB2202984",
-    "adblockId": "russian",
-    "index": 32
+    "adblockId": "russian"
   },
   "https://easylist-downloads.adblockplus.org/ruadlist+easylist.txt": {
     "id": "1B5F78CA-8B30-4BDF-B0A3-451CB2202984",
-    "adblockId": "russian",
-    "index": 32
+    "adblockId": "russian"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/rolist+easylist.txt": {
     "id": "EEEF75EC-B2B4-49F4-BC49-17B08266F334",
-    "adblockId": "easylist_plus_romanian",
-    "index": 33
+    "adblockId": "easylist_plus_romanian"
   },
   "https://easylist-downloads.adblockplus.org/rolist+easylist.txt": {
     "id": "EEEF75EC-B2B4-49F4-BC49-17B08266F334",
-    "adblockId": "easylist_plus_romanian",
-    "index": 33
+    "adblockId": "easylist_plus_romanian"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/abp-filters-anti-cv.txt": {
     "id": "D4028CDD-3D39-4624-ACC7-8140F4EC3238",
-    "adblockId": "anticircumvent",
-    "index": 34
+    "adblockId": "anticircumvent"
   },
   "https://easylist-downloads.adblockplus.org/abp-filters-anti-cv.txt": {
     "id": "D4028CDD-3D39-4624-ACC7-8140F4EC3238",
-    "adblockId": "anticircumvent",
-    "index": 34
+    "adblockId": "anticircumvent"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/easyprivacy.txt": {
     "id": "D72B6F06-52B2-4FED-96A2-1BF59CDD7AEC",
-    "adblockId": "easyprivacy",
-    "index": 35
+    "adblockId": "easyprivacy"
   },
   "https://easylist-downloads.adblockplus.org/easyprivacy.txt": {
     "id": "D72B6F06-52B2-4FED-96A2-1BF59CDD7AEC",
-    "adblockId": "easyprivacy",
-    "index": 35
+    "adblockId": "easyprivacy"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/fanboy-social.txt": {
     "id": "0A679439-445F-4DE7-84B9-88341F6DA520",
-    "adblockId": "antisocial",
-    "index": 37
+    "adblockId": "antisocial"
   },
   "https://easylist-downloads.adblockplus.org/fanboy-social.txt": {
     "id": "0A679439-445F-4DE7-84B9-88341F6DA520",
-    "adblockId": "antisocial",
-    "index": 37
+    "adblockId": "antisocial"
   },
   "https://secure.fanboy.co.nz/fanboy-annoyance.txt": {
     "id": "0B0296EB-1CC5-49CD-AD38-8AF27420B7E4",
-    "adblockId": "annoyances",
-    "index": 38
+    "adblockId": "annoyances"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/fanboy-annoyance.txt": {
     "id": "0B0296EB-1CC5-49CD-AD38-8AF27420B7E4",
-    "adblockId": "annoyances",
-    "index": 38
+    "adblockId": "annoyances"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/fanboy-notifications.txt": {
     "id": "5BD2BB73-459D-4A74-AF9D-A10157268350",
-    "adblockId": "fb_notifications",
-    "index": 39
+    "adblockId": "fb_notifications"
   },
   "https://easylist-downloads.adblockplus.org/fanboy-notifications.txt": {
     "id": "5BD2BB73-459D-4A74-AF9D-A10157268350",
-    "adblockId": "fb_notifications",
-    "index": 39
+    "adblockId": "fb_notifications"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/dandelion_sprouts_nordic_filters+easylist.txt": {
     "id": "96932CD9-6DDF-4D97-B92F-FDF747B6FAA2",
-    "adblockId": "nordic",
-    "index": 55
+    "adblockId": "nordic"
   },
   "https://easylist-downloads.adblockplus.org/dandelion_sprouts_nordic_filters+easylist.txt": {
     "id": "96932CD9-6DDF-4D97-B92F-FDF747B6FAA2",
-    "adblockId": "nordic",
-    "index": 55
+    "adblockId": "nordic"
   },
   "https://easylist-downloads.adblockplus.org/cookie-filter-list.txt": {
     "id": "588470E8-E163-4CD9-A909-521B2A3BE73F",
-    "adblockId": "cookies-premium",
-    "index": 56
+    "adblockId": "cookies-premium"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/cookie-filter-list.txt": {
     "id": "588470E8-E163-4CD9-A909-521B2A3BE73F",
-    "adblockId": "cookies-premium",
-    "index": 56
+    "adblockId": "cookies-premium"
   },
   "https://easylist-downloads.adblockplus.org/turkish-filters+easylist.txt": {
     "id": "D99D3350-7F11-43E1-87CB-FDE0C78E8CD6",
-    "adblockId": "turkish",
-    "index": 57
+    "adblockId": "turkish"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/turkish-filters+easylist.txt": {
     "id": "D99D3350-7F11-43E1-87CB-FDE0C78E8CD6",
-    "adblockId": "turkish",
-    "index": 57
+    "adblockId": "turkish"
   },
   "https://easylist-downloads.adblockplus.org/japanese-filters+easylist.txt": {
     "id": "361001BD-8F57-4736-97B1-F332C3D79E5D",
-    "adblockId": "japanese",
-    "index": 58
+    "adblockId": "japanese"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/japanese-filters+easylist.txt": {
     "id": "361001BD-8F57-4736-97B1-F332C3D79E5D",
-    "adblockId": "japanese",
-    "index": 58
+    "adblockId": "japanese"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/hufilter+easylist.txt": {
     "id": "88D3F7EA-D99E-43C6-92E0-D89C8A0E7EA9",
-    "adblockId": "easylist_plus_hungarian",
-    "index": 59
+    "adblockId": "easylist_plus_hungarian"
   },
   "https://easylist-downloads.adblockplus.org/hufilter+easylist.txt": {
     "id": "88D3F7EA-D99E-43C6-92E0-D89C8A0E7EA9",
-    "adblockId": "easylist_plus_hungarian",
-    "index": 59
+    "adblockId": "easylist_plus_hungarian"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/global-filters+easylist.txt": {
     "id": "EF6F4884-47DB-46A5-AAF8-8EB819D8D4D8",
-    "adblockId": "easylist_plus_global",
-    "index": 60
+    "adblockId": "easylist_plus_global"
   },
   "https://easylist-downloads.adblockplus.org/global-filters+easylist.txt": {
     "id": "EF6F4884-47DB-46A5-AAF8-8EB819D8D4D8",
-    "adblockId": "easylist_plus_global",
-    "index": 60
+    "adblockId": "easylist_plus_global"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/distraction-control-free.txt": {
     "id": "294D21F0-B3DC-11EF-9B01-F73C7F3A4DB5",
-    "adblockId": "free_distraction_control",
-    "index": 61
+    "adblockId": "free_distraction_control"
   },
   "https://cdn.adblockcdn.com/filters/distraction-control-free.txt": {
     "id": "294D21F0-B3DC-11EF-9B01-F73C7F3A4DB5",
-    "adblockId": "free_distraction_control",
-    "index": 61
+    "adblockId": "free_distraction_control"
   },
   "https://easylist-downloads.adblockplus.org/v3/full/ai-search-summaries.txt": {
     "id": "19EE0193-A63B-48AF-B216-5671DF4FCD2D",
-    "adblockId": "ai_summaries",
-    "index": 62
+    "adblockId": "ai_summaries"
   },
   "https://easylist-downloads.adblockplus.org/ai-search-summaries.txt": {
     "id": "19EE0193-A63B-48AF-B216-5671DF4FCD2D",
-    "adblockId": "ai_summaries",
-    "index": 62
+    "adblockId": "ai_summaries"
   }
 }

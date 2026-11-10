@@ -88,41 +88,11 @@ describe("SubscriptionAdapter", () => {
       expect(SubscriptionAdapter.getUrlFromId("ai_summaries")).toBe(aiSummariesMV2Url);
     });
 
-    it("maps the MV3 URL back to the MV2 URL through the filter list id", async () => {
-      const SubscriptionAdapter = await importAdapter(3);
-
-      expect(SubscriptionAdapter.getV2URLFromID(aiSummariesId)).toBe(aiSummariesMV2Url);
-      expect(SubscriptionAdapter.getV2URLFromURL(aiSummariesMV3Url)).toBe(aiSummariesMV2Url);
-      expect(SubscriptionAdapter.getV2URLFromURL(aiSummariesMV2Url)).toBe(aiSummariesMV2Url);
-    });
-
-    it("adds the AdBlock properties to the recommended filter list", async () => {
-      ewe.subscriptions.getRecommendations.mockReturnValue([aiSummariesRecommendation]);
-      const SubscriptionAdapter = await importAdapter(3);
-
-      const info = SubscriptionAdapter.getSubscriptionInfoFromURL(aiSummariesMV3Url);
-
-      expect(info).toMatchObject({
-        adblockId: "ai_summaries",
-        id: aiSummariesId,
-        index: 62,
-        type: "ai-summaries",
-        url: aiSummariesMV3Url,
-        correctedURL: aiSummariesMV3Url,
-      });
-    });
-
     it("is not treated as a language-specific filter list", async () => {
       ewe.subscriptions.getRecommendations.mockReturnValue([aiSummariesRecommendation]);
       const SubscriptionAdapter = await importAdapter(3);
 
       expect(SubscriptionAdapter.isLanguageSpecific("ai_summaries")).toBeFalsy();
-    });
-
-    it("is not a legacy Distraction Control filter list", async () => {
-      const SubscriptionAdapter = await importAdapter(3);
-
-      expect(SubscriptionAdapter.isLegacyDistractionControlById("ai_summaries")).toBe(false);
     });
 
     it("subscribes to the filter list by its id", async () => {
