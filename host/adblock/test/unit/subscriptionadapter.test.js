@@ -22,6 +22,11 @@ import * as ewe from "@eyeo/webext-ad-filtering-solution";
 
 vi.mock("@eyeo/webext-ad-filtering-solution", () => ({
   subscriptions: {
+    ACCEPTABLE_ADS_ID: "0798B6A2-94A4-4ADF-89ED-BEC112FC4C7F",
+    ACCEPTABLE_ADS_URL: "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules.txt",
+    ACCEPTABLE_ADS_PRIVACY_ID: "F12E0801-A00B-49DE-B1E3-52C9C4F90C8C",
+    ACCEPTABLE_ADS_PRIVACY_URL:
+      "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules-privacy-friendly.txt",
     add: vi.fn(),
     remove: vi.fn().mockResolvedValue(undefined),
     getRecommendations: vi.fn().mockReturnValue([]),
@@ -265,6 +270,108 @@ describe("SubscriptionAdapter", () => {
 
       expect(SubscriptionAdapter.getUrlFromId("unknown")).toBe("");
       expect(SubscriptionAdapter.getIdFromURL("https://example.com/list.txt")).toBeNull();
+    });
+  });
+
+  describe("Acceptable Ads filter lists", () => {
+    const aaMV2Url = "https://easylist-downloads.adblockplus.org/exceptionrules.txt";
+    const aaMV3Url = "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules.txt";
+    const aaPrivacyMV2Url =
+      "https://easylist-downloads.adblockplus.org/exceptionrules-privacy-friendly.txt";
+    const aaPrivacyMV3Url =
+      "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules-privacy-friendly.txt";
+    const recommendations = [
+      {
+        id: "0798B6A2-94A4-4ADF-89ED-BEC112FC4C7F",
+        type: "allowing",
+        title: "Allow nonintrusive advertising",
+        url: aaMV3Url,
+        mv2URL: aaMV2Url,
+      },
+      {
+        id: "F12E0801-A00B-49DE-B1E3-52C9C4F90C8C",
+        type: "allowing",
+        title: "Allow nonintrusive advertising without third-party tracking",
+        url: aaPrivacyMV3Url,
+        mv2URL: aaPrivacyMV2Url,
+      },
+    ];
+
+    async function importAdapterWithRecommendations() {
+      ewe.subscriptions.getRecommendations.mockReturnValue(recommendations);
+      return importAdapter(3);
+    }
+
+    it("lists both filter lists by their AdBlock IDs", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations();
+
+      const subscriptions = await SubscriptionAdapter.getAllSubscriptionsMinusText();
+
+      expect(subscriptions.acceptable_ads).toMatchObject({
+        adblockId: "acceptable_ads",
+        language: false,
+        url: aaMV3Url,
+      });
+      expect(subscriptions.acceptable_ads).not.toHaveProperty("subscribed");
+      expect(subscriptions.acceptable_ads_privacy).toMatchObject({
+        adblockId: "acceptable_ads_privacy",
+        language: false,
+        url: aaPrivacyMV3Url,
+      });
+    });
+
+    it("identifies a subscribed filter list by its AdBlock ID", async () => {
+      ewe.subscriptions.getSubscriptions.mockResolvedValueOnce([
+        { id: "F12E0801-A00B-49DE-B1E3-52C9C4F90C8C", url: aaPrivacyMV3Url },
+      ]);
+      const SubscriptionAdapter = await importAdapterWithRecommendations();
+
+      const subscriptions = await SubscriptionAdapter.getSubscriptionsMinusText();
+
+      expect(Object.keys(subscriptions)).toEqual(["acceptable_ads_privacy"]);
+      expect(subscriptions.acceptable_ads_privacy).toMatchObject({ subscribed: true });
+    });
+
+    it("maps the download URLs to the AdBlock IDs", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations();
+
+      expect(SubscriptionAdapter.getIdFromURL(aaMV3Url)).toBe("acceptable_ads");
+      expect(SubscriptionAdapter.getIdFromURL(aaMV2Url)).toBe("acceptable_ads");
+      expect(SubscriptionAdapter.getIdFromURL(aaPrivacyMV3Url)).toBe("acceptable_ads_privacy");
+      expect(SubscriptionAdapter.getIdFromURL(aaPrivacyMV2Url)).toBe("acceptable_ads_privacy");
+    });
+
+    it("maps the AdBlock IDs to the URLs from the SDK", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations();
+
+      expect(SubscriptionAdapter.getUrlFromId("acceptable_ads")).toBe(
+        ewe.subscriptions.ACCEPTABLE_ADS_URL,
+      );
+      expect(SubscriptionAdapter.getUrlFromId("acceptable_ads_privacy")).toBe(
+        ewe.subscriptions.ACCEPTABLE_ADS_PRIVACY_URL,
+      );
+    });
+
+    it("is not treated as a language-specific filter list", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations();
+
+      expect(SubscriptionAdapter.isLanguageSpecific("acceptable_ads")).toBe(false);
+      expect(SubscriptionAdapter.isLanguageSpecific("acceptable_ads_privacy")).toBe(false);
+    });
+
+    it("subscribes and unsubscribes by the AdBlock ID", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations();
+
+      SubscriptionAdapter.subscribe({ adblockId: "acceptable_ads", reason: "user_action" });
+      await SubscriptionAdapter.unsubscribe({
+        adblockId: "acceptable_ads_privacy",
+        reason: "user_action",
+      });
+
+      expect(ewe.subscriptions.add).toHaveBeenCalledWith(aaMV3Url, { reason: "user_action" });
+      expect(ewe.subscriptions.remove).toHaveBeenCalledWith(aaPrivacyMV3Url, {
+        reason: "user_action",
+      });
     });
   });
 });

@@ -38,15 +38,44 @@ function isLanguageRecommendation(recommendation) {
   );
 }
 
-function findLanguageRecommendation({ id, url }) {
+// The Acceptable Ads filter lists keep their AdBlock IDs, which the options
+// pages use. They are identified by their filter list ID.
+const acceptableAdsIds = new Map([
+  [ewe.subscriptions.ACCEPTABLE_ADS_ID, "acceptable_ads"],
+  [ewe.subscriptions.ACCEPTABLE_ADS_PRIVACY_ID, "acceptable_ads_privacy"],
+]);
+
+function isAcceptableAdsRecommendation(recommendation) {
+  return acceptableAdsIds.has(recommendation.id);
+}
+
+function findRecommendation(isMatch, { id, url }) {
   return ewe.subscriptions
     .getRecommendations()
     .find(
       (recommendation) =>
-        isLanguageRecommendation(recommendation) &&
+        isMatch(recommendation) &&
         ((id && recommendation.id === id) ||
           (url && (recommendation.url === url || recommendation.mv2URL === url))),
     );
+}
+
+function findLanguageRecommendation(subscription) {
+  return findRecommendation(isLanguageRecommendation, subscription);
+}
+
+function findAcceptableAdsRecommendation(subscription) {
+  return findRecommendation(isAcceptableAdsRecommendation, subscription);
+}
+
+function getAcceptableAdsUrl(adblockId) {
+  if (adblockId === "acceptable_ads") {
+    return ewe.subscriptions.ACCEPTABLE_ADS_URL;
+  }
+  if (adblockId === "acceptable_ads_privacy") {
+    return ewe.subscriptions.ACCEPTABLE_ADS_PRIVACY_URL;
+  }
+  return "";
 }
 
 // Adapters & helpers to add the legacy AB 'id' to the ABP subscriptions
@@ -69,6 +98,12 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
         subscription.adblockId = languageRecommendation.id;
         subscription.languages = [].concat(languageRecommendation.languages);
         subscription.language = true;
+      } else {
+        const acceptableAdsRecommendation = findAcceptableAdsRecommendation(subscription);
+        if (acceptableAdsRecommendation) {
+          subscription.adblockId = acceptableAdsIds.get(acceptableAdsRecommendation.id);
+          subscription.language = false;
+        }
       }
     }
     subscription.correctedURL = subscription.url;
@@ -88,7 +123,7 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
     if (languageRecommendation) {
       return languageRecommendation.url;
     }
-    return "";
+    return getAcceptableAdsUrl(searchID);
   };
 
   // Get the ID for the corresponding URL
@@ -103,6 +138,10 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
     const languageRecommendation = findLanguageRecommendation({ url: searchURL });
     if (languageRecommendation) {
       return languageRecommendation.id;
+    }
+    const acceptableAdsRecommendation = findAcceptableAdsRecommendation({ url: searchURL });
+    if (acceptableAdsRecommendation) {
+      return acceptableAdsIds.get(acceptableAdsRecommendation.id);
     }
     return null;
   };

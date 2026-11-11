@@ -1,20 +1,4 @@
 {
-  "https://easylist-downloads.adblockplus.org/exceptionrules.txt": {
-    "id": "0798B6A2-94A4-4ADF-89ED-BEC112FC4C7F",
-    "adblockId": "acceptable_ads"
-  },
-  "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules.txt": {
-    "id": "0798B6A2-94A4-4ADF-89ED-BEC112FC4C7F",
-    "adblockId": "acceptable_ads"
-  },
-  "https://easylist-downloads.adblockplus.org/exceptionrules-privacy-friendly.txt": {
-    "id": "F12E0801-A00B-49DE-B1E3-52C9C4F90C8C",
-    "adblockId": "acceptable_ads_privacy"
-  },
-  "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules-privacy-friendly.txt": {
-    "id": "F12E0801-A00B-49DE-B1E3-52C9C4F90C8C",
-    "adblockId": "acceptable_ads_privacy"
-  },
   "https://easylist-downloads.adblockplus.org/v3/full/adblock_premium.txt": {
     "id": "CDAD4CF5-2706-42CB-B404-F5B9B61B8CAA",
     "mv2URL": "https://easylist-downloads.adblockplus.org/adblock_premium.txt",
