@@ -21,106 +21,132 @@ const addTestIdAndCheckboxSelector = (el) => ({
   testId: `filters_${el.name}`,
   checkboxSelector: `[data-testid="filters_${el.name}"]`,
 });
+// In the order of the filter list index
 export const languageFilterLists = [
   {
-    name: "easylist_plus_arabic_plus_french",
-    text: "Arabic + French + EasyList",
+    // Liste AR+Liste FR+EasyList
+    name: "684A25C6-6B5D-458A-8A2B-BAC0A12B0B15",
+    text: "العربية + EasyList",
   },
   {
-    name: "easylist_plus_bulgarian",
-    text: "Bulgarian + EasyList",
+    // IndianList+EasyList
+    name: "25A31255-AB36-48A4-9086-06192DE71119",
+    text: "অসমীয়া, বাংলা (ভারত), ગુજરાતી (ભારત), भारतीय, ಕನ್ನಡ, മലയാളം, मराठी, नेपाली, ଓଡ଼ିଆ, ਪੰਜਾਬੀ (ਭਾਰਤ), සිංහල, தமிழ், తెలుగు + EasyList",
   },
   {
-    name: "chinese",
-    text: "Chinese + EasyList",
+    // Bulgarian list+EasyList
+    name: "E22C3B40-DC90-49D7-8BF5-E60904AB159A",
+    text: "български + EasyList",
   },
   {
-    name: "czech",
-    text: "Czech & Slovak + EasyList",
+    // Global Filters+EasyList
+    name: "EF6F4884-47DB-46A5-AAF8-8EB819D8D4D8",
+    text: "bosanski, ελληνικά, Filipino, Hrvatski, slovenščina, српски, ภาษาไทย + EasyList",
   },
   {
-    name: "dutch",
-    text: "Dutch + EasyList",
+    // EasyList Czech and Slovak+EasyList
+    name: "4B6CE485-30AB-4213-AD17-504B3F2D2825",
+    text: "čeština, slovenčina + EasyList",
   },
   {
-    name: "easylist_plus_french",
-    text: "French + EasyList",
+    // Dandelion Sprout's Nordic Filters+EasyList
+    name: "96932CD9-6DDF-4D97-B92F-FDF747B6FAA2",
+    text: "norsk, dansk, íslenska, føroyskt, kalaallisut, svenska, suomi + EasyList",
   },
   {
-    name: "easylist_plus_german",
-    text: "German + EasyList",
+    // EasyList Germany+EasyList
+    name: "0CD3D105-D3B3-4652-8489-94163DE9A08F",
+    text: "Deutsch + EasyList",
   },
   {
-    name: "easylist_plus_global",
-    text: "Global + EasyList",
+    // EasyList Spanish+EasyList
+    name: "C3D13A19-3E8D-41F5-AD64-0F3B36DDE128",
+    text: "español + EasyList",
   },
   {
-    name: "israeli",
-    text: "Hebrew + EasyList",
+    // Liste FR+EasyList
+    name: "2CEA1481-C29C-44F1-A084-A2A019533797",
+    text: "français + EasyList",
   },
   {
-    name: "easylist_plus_hungarian",
-    text: "Hungarian + EasyList",
+    // EasyList Hebrew+EasyList
+    name: "07549D8B-F06F-4D9D-A567-929AA59E9D1D",
+    text: "עברית + EasyList",
   },
   {
-    name: "easylist_plus_indian",
-    text: "IndianList + EasyList",
+    // Hufilter Basic+EasyList
+    name: "88D3F7EA-D99E-43C6-92E0-D89C8A0E7EA9",
+    text: "magyar + EasyList",
   },
   {
-    name: "easylist_plus_indonesian",
-    text: "Indonesian + EasyList",
+    // ABPindo+EasyList
+    name: "B7D76369-DD19-4602-80E8-2E32DDB490AC",
+    text: "Bahasa Indonesia, Melayu + EasyList",
   },
   {
-    name: "italian",
-    text: "Italian + EasyList",
+    // EasyList Italy+EasyList
+    name: "BBC07C05-66F1-42EC-BD4D-7AD495FAC84B",
+    text: "italiano + EasyList",
   },
   {
-    name: "japanese",
-    text: "Japanese",
+    // Japanese Filters+EasyList
+    name: "361001BD-8F57-4736-97B1-F332C3D79E5D",
+    text: "日本語 + EasyList",
   },
   {
-    name: "easylist_plun_korean",
-    text: "Korean",
+    // KoreanList+EasyList
+    name: "2708BCB7-2E45-41BC-B517-1730CF532F89",
+    text: "한국어 + EasyList",
   },
   {
-    name: "latvian",
-    text: "Latvian + EasyList",
+    // EasyList Lithuania+EasyList
+    name: "CBE50FA2-DE3F-480C-B1D7-04289391C033",
+    text: "lietuvių kalba + EasyList",
   },
   {
-    name: "easylist_plus_lithuania",
-    text: "Lithuanian + EasyList",
+    // Latvian List+EasyList
+    name: "950C88EA-2DD1-42E3-B2A2-2DF2ED15563A",
+    text: "latviešu valoda + EasyList",
   },
   {
-    name: "nordic",
-    text: "Nordic Filters + EasyList",
+    // EasyList Dutch+EasyList
+    name: "A4B88FB6-E5E5-417F-8A49-20B8244995FD",
+    text: "Nederlands + EasyList",
   },
   {
-    name: "easylist_plus_polish",
-    text: "Polish",
+    // EasyList Polish+EasyList
+    name: "3D2C09D0-DF1C-4C8E-9947-A23DCEAF8F8B",
+    text: "polski + EasyList",
   },
   {
-    name: "easylist_plus_portuguese",
-    text: "Portuguese + EasyList",
+    // EasyList Portuguese+EasyList
+    name: "14DF7BE6-9675-4E07-987A-D8A1000F9FEF",
+    text: "português + EasyList",
   },
   {
-    name: "easylist_plus_romanian",
-    text: "Romanian + EasyList",
+    // ROList+EasyList
+    name: "EEEF75EC-B2B4-49F4-BC49-17B08266F334",
+    text: "română + EasyList",
   },
   {
-    name: "russian",
-    text: "Russian & Ukrainian + EasyList",
+    // RU, UA, UZ, KZ+EasyList
+    name: "1B5F78CA-8B30-4BDF-B0A3-451CB2202984",
+    text: "Русский, українська, o’zbek, Қазақ тілі + EasyList",
   },
   {
-    name: "easylist_plus_spanish",
-    text: "Spanish",
+    // Turkish Filters+EasyList
+    name: "D99D3350-7F11-43E1-87CB-FDE0C78E8CD6",
+    text: "Türkçe + EasyList",
   },
   {
-    name: "turkish",
-    text: "Turkish",
+    // ABPVN List+EasyList
+    name: "1C571EC7-6E52-47CC-B04A-4B3008D0AEBE",
+    text: "Tiếng Việt + EasyList",
   },
   {
-    name: "easylist_plus_vietnamese",
-    text: "Vietnamese + EasyList",
+    // EasyList China+EasyList
+    name: "9BD3EA2F-889D-4CC3-B680-CF484F2BD1B9",
+    text: "中文 + EasyList",
   },
 ].map(addTestIdAndCheckboxSelector);
 

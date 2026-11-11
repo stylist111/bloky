@@ -177,6 +177,10 @@ export default {
         src: ["adblockplusui/skin/devtools-panel.css"],
       },
       {
+        dest: "data/",
+        src: ["adblock-betafish/data/locales.json"],
+      },
+      {
         dest: "",
         src: [
           "RELEASE_NOTES.md",

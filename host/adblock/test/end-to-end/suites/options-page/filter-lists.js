@@ -201,7 +201,8 @@ export default () => {
   });
 
   it("adds and removes a language filter list", async function () {
-    const name = "easylist_plus_vietnamese";
+    // ABPVN List+EasyList
+    const name = "1C571EC7-6E52-47CC-B04A-4B3008D0AEBE";
     const { checkboxSelector } = languageFilterLists.find((fl) => fl.name === name);
 
     await clickOnDisplayedElement(`#language_select > option[value="${name}"]`);

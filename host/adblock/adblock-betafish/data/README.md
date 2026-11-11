@@ -5,8 +5,10 @@
 The contents on the betafish-subscriptions.json file are similiar to the file produced from the rules repository:
 https://gitlab.com/adblockinc/ext/rules
 
-The file contains a dictionary of all the filter list subscriptions in AdBlock (both MV2 and MV3 URLs).
-It's used to determine the 'adblock id' for a filter list.
+The file contains a dictionary of the filter list subscriptions in AdBlock (both MV2 and MV3 URLs),
+except for the language filter lists.
+It's used to determine the 'adblock id' for a filter list. Language filter lists are identified by
+the 'id' of their recommendation in the SDK instead.
 
 'url': is the unique key for each entry, and either the MV3 or the MV2 URL
 'adblockId': A unique string identifier in human readable form

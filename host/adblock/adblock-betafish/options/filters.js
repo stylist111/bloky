@@ -16,7 +16,7 @@
  */
 
 /* For ESLint: List any global identifiers used in this file below */
-/* global activateTab, connectUIPort, delayedSubscriptionSelection,
+/* global activateTab, browser, connectUIPort, delayedSubscriptionSelection,
    getStorageCookie, initializeProxies,
    isPremiumFilterListURL, License,
    MABPayment, premiumFiltersCtaKey, selected, send,
@@ -101,10 +101,44 @@ function cleanUpSubs(subs) {
   return subsWithoutAnnoyances;
 }
 
+// Native language names, as used for the language filter list labels
+let languageNames = new Map();
+
+async function loadLanguageNames() {
+  try {
+    const response = await fetch(browser.runtime.getURL("data/locales.json"));
+    const { nativeNames } = await response.json();
+    languageNames = new Map(Object.entries(nativeNames));
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error(error);
+  }
+}
+
+// Language filter lists are labelled with the native names of their
+// languages, plus "EasyList" for the lists that include EasyList
+function getLanguageFilterListLabel(filterList) {
+  const names = filterList.languages.map((code) => languageNames.get(code) || code);
+  const label = [...new Set(names)].join(", ");
+  if (/\+EasyList$/.test(filterList.title)) {
+    return `${label} + EasyList`;
+  }
+  return label;
+}
+
+// Language filter lists are identified by their filter list ID, which is how
+// they are told apart from EasyList (see subscriptionadapter.js)
+function getFilterListLabel(filterList, adblockId) {
+  if (filterList.language === true && adblockId === filterList.id) {
+    return getLanguageFilterListLabel(filterList);
+  }
+  return translateIDs(adblockId);
+}
+
 function addLabelAndId(entry, adblockIdKey) {
   return {
     ...entry,
-    label: translateIDs(adblockIdKey),
+    label: getFilterListLabel(entry, adblockIdKey),
     adblockId: adblockIdKey,
   };
 }
@@ -202,9 +236,12 @@ const removeBottomLine = function (section) {
 function FilterListUtil() {}
 
 FilterListUtil.sortFilterListArrays = (newFilters) => {
-  // Sort alphabetically
+  // Sort alphabetically, except for the language filter lists, which keep the
+  // order of the filter list index like in Adblock Plus
   for (const filterList in filterListSections) {
-    filterListSections[filterList].array.sort((a, b) => (a.label > b.label ? 1 : -1));
+    if (filterList !== "languageFilterList") {
+      filterListSections[filterList].array.sort((a, b) => (a.label > b.label ? 1 : -1));
+    }
   }
   // Move AA privacy after AA
   const aaSection = filterListSections.adblockFilterList.array;
@@ -844,7 +881,7 @@ CheckboxForFilterList.prototype = {
           const index = $this.attr("adblockId").split("_")[1];
           const entry = filterListSections.languageFilterList.array[index];
           if (!Object.prototype.hasOwnProperty.call(entry, "label")) {
-            entry.label = translateIDs(adblockId);
+            entry.label = getFilterListLabel(entry, adblockId);
           }
 
           const option = new OptionForFilterList(entry, index);
@@ -1217,6 +1254,7 @@ $(async () => {
   const [subs, experimentFlags] = await Promise.all([
     SubscriptionAdapter.getAllSubscriptionsMinusText(),
     modulesAsGlobal.ewe.experiments.getFlags(),
+    loadLanguageNames(),
   ]);
   aiSummariesRolledOut = modulesAsGlobal.subscriptions.isAiSummariesRolledOut(experimentFlags);
   // Initialize page using subscriptions from the background.

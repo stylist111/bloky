@@ -99,12 +99,29 @@ export default () => {
 
     // note: we need easylist to be off, otherwise there is no enough space for all the filters (MV3)
     // subscribe to German + English filterlist
-    const langList = languageFilterLists.find((list) => list.name === "easylist_plus_german");
+    // The released version that is upgraded from may still identify language
+    // filter lists by their AdBlock ID (e.g. "easylist_plus_german") instead of
+    // their filter list ID (LOVEAB-100), so the option is looked up by either of them
+    const langList = languageFilterLists.find((list) => list.text === "Deutsch + EasyList");
     await getDisplayedElement("#language_select");
-    await driver.findElement(By.css(`#language_select > option[value="${langList.name}"]`)).click();
-    await checkSubscriptionsState([{ ...langList, enabled: true }], {
-      regexp: /updated|Subscribed|browser limitations/,
-    });
+    const langOption = await driver.findElement(
+      By.css(
+        `#language_select > option[value="${langList.name}"], ` +
+          '#language_select > option[value="easylist_plus_german"]',
+      ),
+    );
+    const langListIdBeforeUpgrade = await langOption.getAttribute("value");
+    await langOption.click();
+    await checkSubscriptionsState(
+      [
+        {
+          name: langListIdBeforeUpgrade,
+          checkboxSelector: `[data-testid="filters_${langListIdBeforeUpgrade}"]`,
+          enabled: true,
+        },
+      ],
+      { regexp: /updated|Subscribed|browser limitations/ },
+    );
     // Add custom filter. Needs to be added before blocking ads
     await initOptionsCustomizeTab(getOptionsHandle());
 

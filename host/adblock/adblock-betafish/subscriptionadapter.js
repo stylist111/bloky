@@ -25,6 +25,30 @@ const v3URLCheck =
     ? (url) => !url.includes("/v3/")
     : (url) => url.includes("/v3/");
 
+const EASYLIST_ID = "8C13E995-8F06-4927-BEA7-6C845FB7EEBF";
+
+// Language filter lists are the recommended "ads" lists with languages,
+// except for EasyList. They are identified by their filter list ID.
+function isLanguageRecommendation(recommendation) {
+  return (
+    recommendation.type === "ads" &&
+    recommendation.id !== EASYLIST_ID &&
+    Array.isArray(recommendation.languages) &&
+    recommendation.languages.length > 0
+  );
+}
+
+function findLanguageRecommendation({ id, url }) {
+  return ewe.subscriptions
+    .getRecommendations()
+    .find(
+      (recommendation) =>
+        isLanguageRecommendation(recommendation) &&
+        ((id && recommendation.id === id) ||
+          (url && (recommendation.url === url || recommendation.mv2URL === url))),
+    );
+}
+
 // Adapters & helpers to add the legacy AB 'id' to the ABP subscriptions
 // Also adds the 'language' and 'hidden' properties
 const SubscriptionAdapter = (function getSubscriptionAdapter() {
@@ -38,6 +62,13 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
       }
       if (!Object.prototype.hasOwnProperty.call(subscription, "language")) {
         subscription.language = subscription.languages && subscription.languages.length > 0;
+      }
+    } else {
+      const languageRecommendation = findLanguageRecommendation(subscription);
+      if (languageRecommendation) {
+        subscription.adblockId = languageRecommendation.id;
+        subscription.languages = [].concat(languageRecommendation.languages);
+        subscription.language = true;
       }
     }
     subscription.correctedURL = subscription.url;
@@ -53,6 +84,10 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
         return url;
       }
     }
+    const languageRecommendation = findLanguageRecommendation({ id: searchID });
+    if (languageRecommendation) {
+      return languageRecommendation.url;
+    }
     return "";
   };
 
@@ -64,6 +99,10 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
       if (searchURL === url) {
         return adblockId;
       }
+    }
+    const languageRecommendation = findLanguageRecommendation({ url: searchURL });
+    if (languageRecommendation) {
+      return languageRecommendation.id;
     }
     return null;
   };
@@ -121,15 +160,25 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
 
   // Get all subscriptions in the AB format
   // without the filter contents (text)
+  // The recommended subscriptions come first, in the order of the filter list
+  // index, which is the order of the language filter lists in the options page
   const getAllSubscriptionsMinusText = async function () {
     const userSubs = await getSubscriptionsMinusText();
+    const allSubs = {};
     for (const subscription of ewe.subscriptions.getRecommendations()) {
       const sub = addAdBlockProperties(subscription);
       const { adblockId } = sub;
-      if (!(adblockId in userSubs)) {
-        userSubs[adblockId] = sub;
+      if (adblockId in allSubs) {
+        Object.assign(allSubs[adblockId], sub);
+      } else if (adblockId in userSubs) {
+        allSubs[adblockId] = Object.assign(userSubs[adblockId], sub);
       } else {
-        Object.assign(userSubs[adblockId], sub);
+        allSubs[adblockId] = sub;
+      }
+    }
+    for (const adblockId in userSubs) {
+      if (!(adblockId in allSubs)) {
+        allSubs[adblockId] = userSubs[adblockId];
       }
     }
     for (const url in abRecommendationData) {
@@ -137,11 +186,11 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
       sub.url = url;
       sub = addAdBlockProperties(sub);
       const { adblockId } = sub;
-      if (!(adblockId in userSubs)) {
-        userSubs[adblockId] = sub;
+      if (!(adblockId in allSubs)) {
+        allSubs[adblockId] = sub;
       }
     }
-    return userSubs;
+    return allSubs;
   };
 
   // Subcribe the user to the subscription specified in the argument

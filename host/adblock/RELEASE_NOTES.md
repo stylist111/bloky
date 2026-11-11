@@ -1,5 +1,9 @@
 # Unreleased
 
+- Language filter lists in the Filter lists tab are now named after the
+  languages they cover, in those languages (for example "Deutsch"). Lists that
+  include EasyList end with "+ EasyList".
+
 # 6.53.0 - 2026-11-10
 
 This release contains only minor updates and under-the-hood changes.

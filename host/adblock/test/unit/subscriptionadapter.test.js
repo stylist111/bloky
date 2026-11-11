@@ -117,4 +117,154 @@ describe("SubscriptionAdapter", () => {
       });
     });
   });
+
+  describe("Language filter lists", () => {
+    const germanPlusEasyListId = "0CD3D105-D3B3-4652-8489-94163DE9A08F";
+    const germanPlusEasyListMV2Url =
+      "https://easylist-downloads.adblockplus.org/easylistgermany+easylist.txt";
+    const germanPlusEasyListMV3Url =
+      "https://easylist-downloads.adblockplus.org/v3/full/easylistgermany+easylist.txt";
+    const germanId = "4337FB2B-A95C-44D5-B78D-11AD40F7711B";
+    const germanMV2Url = "https://easylist-downloads.adblockplus.org/easylistgermany.txt";
+    const germanMV3Url = "https://easylist-downloads.adblockplus.org/v3/full/easylistgermany.txt";
+    const easyListMV3Url = "https://easylist-downloads.adblockplus.org/v3/full/easylist.txt";
+
+    // The SDK returns the MV2 URL as "url" in Manifest V2
+    function getRecommendations(manifestVersion) {
+      const recommendations = [
+        {
+          id: germanPlusEasyListId,
+          type: "ads",
+          languages: ["de"],
+          title: "EasyList Germany+EasyList",
+          url: germanPlusEasyListMV3Url,
+          mv2URL: germanPlusEasyListMV2Url,
+        },
+        {
+          id: germanId,
+          type: "ads",
+          languages: ["de"],
+          title: "EasyList Germany",
+          url: germanMV3Url,
+          mv2URL: germanMV2Url,
+        },
+        {
+          id: "8C13E995-8F06-4927-BEA7-6C845FB7EEBF",
+          type: "ads",
+          languages: ["en"],
+          title: "EasyList",
+          url: easyListMV3Url,
+          mv2URL: "https://easylist-downloads.adblockplus.org/easylist.txt",
+        },
+      ];
+      if (manifestVersion === 2) {
+        return recommendations.map(({ mv2URL, ...recommendation }) => ({
+          ...recommendation,
+          url: mv2URL,
+        }));
+      }
+      return recommendations;
+    }
+
+    async function importAdapterWithRecommendations(manifestVersion) {
+      ewe.subscriptions.getRecommendations.mockReturnValue(getRecommendations(manifestVersion));
+      return importAdapter(manifestVersion);
+    }
+
+    it("uses the filter list ID of each language filter list", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      const subscriptions = await SubscriptionAdapter.getAllSubscriptionsMinusText();
+
+      expect(subscriptions[germanPlusEasyListId]).toMatchObject({
+        adblockId: germanPlusEasyListId,
+        language: true,
+        languages: ["de"],
+        url: germanPlusEasyListMV3Url,
+      });
+      expect(subscriptions[germanId]).toMatchObject({
+        adblockId: germanId,
+        language: true,
+        languages: ["de"],
+        url: germanMV3Url,
+      });
+      expect(subscriptions).not.toHaveProperty("undefined");
+    });
+
+    it("does not treat EasyList as a language filter list", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      const subscriptions = await SubscriptionAdapter.getAllSubscriptionsMinusText();
+
+      expect(subscriptions.easylist).toMatchObject({ adblockId: "easylist", url: easyListMV3Url });
+      expect(SubscriptionAdapter.isLanguageSpecific("easylist")).toBe(false);
+    });
+
+    it("identifies a subscribed language filter list by its filter list ID", async () => {
+      ewe.subscriptions.getSubscriptions.mockResolvedValueOnce([
+        { id: germanId, url: germanMV3Url },
+      ]);
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      const subscriptions = await SubscriptionAdapter.getSubscriptionsMinusText();
+
+      expect(Object.keys(subscriptions)).toEqual([germanId]);
+      expect(subscriptions[germanId]).toMatchObject({ language: true, subscribed: true });
+    });
+
+    it("keeps the order of the recommendations, also for subscribed filter lists", async () => {
+      ewe.subscriptions.getSubscriptions.mockResolvedValueOnce([
+        { id: germanId, url: germanMV3Url },
+        { url: "https://example.com/list.txt" },
+      ]);
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      const subscriptions = await SubscriptionAdapter.getAllSubscriptionsMinusText();
+      const adblockIds = Object.keys(subscriptions);
+
+      expect(adblockIds.slice(0, 3)).toEqual([germanPlusEasyListId, germanId, "easylist"]);
+      expect(subscriptions[germanId]).toMatchObject({
+        subscribed: true,
+        title: "EasyList Germany",
+      });
+      expect(adblockIds).toContain("url:https://example.com/list.txt");
+    });
+
+    it("is treated as a language-specific filter list", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      expect(SubscriptionAdapter.isLanguageSpecific(germanId)).toBe(true);
+      expect(SubscriptionAdapter.isLanguageSpecific(germanPlusEasyListId)).toBe(true);
+    });
+
+    it("maps the download URLs to the filter list ID in Manifest V3", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      expect(SubscriptionAdapter.getIdFromURL(germanMV3Url)).toBe(germanId);
+      expect(SubscriptionAdapter.getIdFromURL(germanMV2Url)).toBe(germanId);
+      expect(SubscriptionAdapter.getUrlFromId(germanId)).toBe(germanMV3Url);
+    });
+
+    it("maps the download URL to the filter list ID in Manifest V2", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations(2);
+
+      expect(SubscriptionAdapter.getIdFromURL(germanMV2Url)).toBe(germanId);
+      expect(SubscriptionAdapter.getUrlFromId(germanId)).toBe(germanMV2Url);
+    });
+
+    it("subscribes to a language filter list by its filter list ID", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      SubscriptionAdapter.subscribe({ adblockId: germanId, reason: "user_action" });
+
+      expect(ewe.subscriptions.add).toHaveBeenCalledWith(germanMV3Url, { reason: "user_action" });
+    });
+
+    it("does not match a filter list ID that is not a language filter list", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations(2);
+
+      expect(SubscriptionAdapter.getUrlFromId("unknown")).toBe("");
+      expect(SubscriptionAdapter.getIdFromURL("https://example.com/list.txt")).toBeNull();
+    });
+  });
 });
