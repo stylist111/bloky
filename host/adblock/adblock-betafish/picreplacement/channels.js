@@ -62,9 +62,6 @@ const REPORTING_OPTIONS = {
 
 const channelsKey = "channels";
 
-const subscription1 = SubscriptionAdapter.getUrlFromId("antisocial");
-const subscription2 = SubscriptionAdapter.getUrlFromId("annoyances");
-
 const channelObjects = {
   CustomChannel,
   CatsChannel,
@@ -209,6 +206,8 @@ export class Channels {
     // if the element to be replace is 'fixed' in position, it may make for bad pic
     // replacement element.
     if (opts.position === "fixed") {
+      const subscription1 = SubscriptionAdapter.getUrlFromId("antisocial");
+      const subscription2 = SubscriptionAdapter.getUrlFromId("annoyances");
       for (const sub of SubscriptionAdapter.getSubscriptionsMinusText()) {
         if (sub.url === subscription1 || sub.url === subscription2) {
           return undefined;

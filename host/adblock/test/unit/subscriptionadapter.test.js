@@ -41,12 +41,21 @@ const aiSummariesMV3Url =
 const aiSummariesRecommendation = {
   id: aiSummariesId,
   url: aiSummariesMV3Url,
-  // eslint-disable-next-line camelcase -- matches the recommendation format
-  mv2_url: aiSummariesMV2Url,
+  mv2URL: aiSummariesMV2Url,
   type: "ai-summaries",
   title: "AI Search Summaries Filter List",
-  homepage: "https://gitlab.com/eyeo/filterlists/ai-search-summaries",
 };
+
+// The SDK returns the MV2 URL as "url" in Manifest V2
+function toManifestVersion(recommendations, manifestVersion) {
+  if (manifestVersion === 2) {
+    return recommendations.map(({ mv2URL, ...recommendation }) => ({
+      ...recommendation,
+      url: mv2URL,
+    }));
+  }
+  return recommendations;
+}
 
 // The adapter decides between MV2 and MV3 URLs when it is imported,
 // so it has to be re-imported for each manifest version
@@ -74,34 +83,41 @@ describe("SubscriptionAdapter", () => {
   });
 
   describe("AI search summaries filter list", () => {
+    async function importAdapterWithRecommendations(manifestVersion) {
+      ewe.subscriptions.getRecommendations.mockReturnValue(
+        toManifestVersion([aiSummariesRecommendation], manifestVersion),
+      );
+      return importAdapter(manifestVersion);
+    }
+
     it("maps both download URLs to the ai_summaries id", async () => {
-      const SubscriptionAdapter = await importAdapter(3);
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
 
       expect(SubscriptionAdapter.getIdFromURL(aiSummariesMV3Url)).toBe("ai_summaries");
       expect(SubscriptionAdapter.getIdFromURL(aiSummariesMV2Url)).toBe("ai_summaries");
     });
 
     it("resolves the ai_summaries id to the MV3 URL in Manifest V3", async () => {
-      const SubscriptionAdapter = await importAdapter(3);
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
 
       expect(SubscriptionAdapter.getUrlFromId("ai_summaries")).toBe(aiSummariesMV3Url);
     });
 
     it("resolves the ai_summaries id to the MV2 URL in Manifest V2", async () => {
-      const SubscriptionAdapter = await importAdapter(2);
+      const SubscriptionAdapter = await importAdapterWithRecommendations(2);
 
+      expect(SubscriptionAdapter.getIdFromURL(aiSummariesMV2Url)).toBe("ai_summaries");
       expect(SubscriptionAdapter.getUrlFromId("ai_summaries")).toBe(aiSummariesMV2Url);
     });
 
     it("is not treated as a language-specific filter list", async () => {
-      ewe.subscriptions.getRecommendations.mockReturnValue([aiSummariesRecommendation]);
-      const SubscriptionAdapter = await importAdapter(3);
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
 
       expect(SubscriptionAdapter.isLanguageSpecific("ai_summaries")).toBeFalsy();
     });
 
     it("subscribes to the filter list by its id", async () => {
-      const SubscriptionAdapter = await importAdapter(3);
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
 
       SubscriptionAdapter.subscribe({ adblockId: "ai_summaries", reason: "user_action" });
 
@@ -112,7 +128,7 @@ describe("SubscriptionAdapter", () => {
     });
 
     it("unsubscribes from the filter list by its id", async () => {
-      const SubscriptionAdapter = await importAdapter(3);
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
 
       await SubscriptionAdapter.unsubscribe({ adblockId: "ai_summaries", reason: "user_action" });
 
@@ -120,6 +136,99 @@ describe("SubscriptionAdapter", () => {
       expect(ewe.subscriptions.remove).toHaveBeenCalledWith(aiSummariesMV3Url, {
         reason: "user_action",
       });
+    });
+  });
+
+  describe("Named filter lists", () => {
+    const fanboyAnnoyancesMV2Url = "https://secure.fanboy.co.nz/fanboy-annoyance.txt";
+    const fanboyAnnoyancesMV3Url =
+      "https://easylist-downloads.adblockplus.org/v3/full/fanboy-annoyance.txt";
+    const distractionControlMV3Url =
+      "https://easylist-downloads.adblockplus.org/v3/full/adblock_premium.txt";
+    const warningRemovalUrl = "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt";
+    const recommendations = [
+      {
+        id: "CDAD4CF5-2706-42CB-B404-F5B9B61B8CAA",
+        type: "annoyances",
+        title: "Premium - Distraction Control",
+        url: distractionControlMV3Url,
+        mv2URL: "https://easylist-downloads.adblockplus.org/adblock_premium.txt",
+      },
+      {
+        id: "0B0296EB-1CC5-49CD-AD38-8AF27420B7E4",
+        type: "annoyances",
+        title: "Fanboy's Annoyance List",
+        url: fanboyAnnoyancesMV3Url,
+        mv2URL: fanboyAnnoyancesMV2Url,
+      },
+    ];
+
+    async function importAdapterWithRecommendations(manifestVersion) {
+      ewe.subscriptions.getRecommendations.mockReturnValue(
+        toManifestVersion(recommendations, manifestVersion),
+      );
+      return importAdapter(manifestVersion);
+    }
+
+    it("tells apart filter lists of the same type by their filter list ID", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      const subscriptions = await SubscriptionAdapter.getAllSubscriptionsMinusText();
+
+      expect(subscriptions.annoyances).toMatchObject({ url: fanboyAnnoyancesMV3Url });
+      expect(subscriptions["distraction-control"]).toMatchObject({
+        url: distractionControlMV3Url,
+      });
+      expect(subscriptions).not.toHaveProperty("undefined");
+    });
+
+    it("maps both download URLs to the AdBlock ID", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      expect(SubscriptionAdapter.getIdFromURL(fanboyAnnoyancesMV3Url)).toBe("annoyances");
+      expect(SubscriptionAdapter.getIdFromURL(fanboyAnnoyancesMV2Url)).toBe("annoyances");
+    });
+
+    it("resolves the AdBlock ID to the URL of the manifest version", async () => {
+      let SubscriptionAdapter = await importAdapterWithRecommendations(3);
+      expect(SubscriptionAdapter.getUrlFromId("annoyances")).toBe(fanboyAnnoyancesMV3Url);
+
+      SubscriptionAdapter = await importAdapterWithRecommendations(2);
+      expect(SubscriptionAdapter.getUrlFromId("annoyances")).toBe(fanboyAnnoyancesMV2Url);
+    });
+
+    it("identifies a filter list subscribed by its MV2 URL", async () => {
+      ewe.subscriptions.getSubscriptions.mockResolvedValueOnce([{ url: fanboyAnnoyancesMV2Url }]);
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      const subscriptions = await SubscriptionAdapter.getSubscriptionsMinusText();
+
+      expect(Object.keys(subscriptions)).toEqual(["annoyances"]);
+    });
+
+    it("offers the warning removal filter list, which is not recommended", async () => {
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      const subscriptions = await SubscriptionAdapter.getAllSubscriptionsMinusText();
+
+      expect(subscriptions.warning_removal).toMatchObject({
+        adblockId: "warning_removal",
+        url: warningRemovalUrl,
+        correctedURL: warningRemovalUrl,
+      });
+      expect(subscriptions.warning_removal).not.toHaveProperty("subscribed");
+      expect(SubscriptionAdapter.getUrlFromId("warning_removal")).toBe(warningRemovalUrl);
+      expect(SubscriptionAdapter.getIdFromURL(warningRemovalUrl)).toBe("warning_removal");
+    });
+
+    it("identifies the subscribed warning removal filter list", async () => {
+      ewe.subscriptions.getSubscriptions.mockResolvedValueOnce([{ url: warningRemovalUrl }]);
+      const SubscriptionAdapter = await importAdapterWithRecommendations(3);
+
+      const subscriptions = await SubscriptionAdapter.getAllSubscriptionsMinusText();
+
+      expect(subscriptions.warning_removal).toMatchObject({ subscribed: true });
+      expect(subscriptions).not.toHaveProperty(`url:${warningRemovalUrl}`);
     });
   });
 

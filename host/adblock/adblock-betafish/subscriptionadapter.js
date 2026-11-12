@@ -14,18 +14,47 @@
  * You should have received a copy of the GNU General Public License
  * along with AdBlock.  If not, see <http://www.gnu.org/licenses/>.
  */
-/* For ESLint: List any global identifiers used in this file below */
-/* global browser */
-
 import * as ewe from "@eyeo/webext-ad-filtering-solution";
-import abRecommendationData from "./data/betafish-subscriptions.json";
-
-const v3URLCheck =
-  browser.runtime.getManifest().manifest_version === 2
-    ? (url) => !url.includes("/v3/")
-    : (url) => url.includes("/v3/");
 
 const EASYLIST_ID = "8C13E995-8F06-4927-BEA7-6C845FB7EEBF";
+
+// AdBlock IDs of the recommended filter lists, other than the language
+// filter lists, by filter list ID. The options pages use the AdBlock IDs.
+const adblockIds = new Map([
+  // EasyList
+  [EASYLIST_ID, "easylist"],
+  // Acceptable Ads
+  [ewe.subscriptions.ACCEPTABLE_ADS_ID, "acceptable_ads"],
+  // Acceptable Ads without third-party tracking
+  [ewe.subscriptions.ACCEPTABLE_ADS_PRIVACY_ID, "acceptable_ads_privacy"],
+  // ABP filters (Anti-Circumvention)
+  ["D4028CDD-3D39-4624-ACC7-8140F4EC3238", "anticircumvent"],
+  // EasyPrivacy
+  ["D72B6F06-52B2-4FED-96A2-1BF59CDD7AEC", "easyprivacy"],
+  // Fanboy's Social Blocking List
+  ["0A679439-445F-4DE7-84B9-88341F6DA520", "antisocial"],
+  // Fanboy's Annoyance List
+  ["0B0296EB-1CC5-49CD-AD38-8AF27420B7E4", "annoyances"],
+  // Premium - Distraction Control
+  ["CDAD4CF5-2706-42CB-B404-F5B9B61B8CAA", "distraction-control"],
+  // Free - Distraction Control
+  ["294D21F0-B3DC-11EF-9B01-F73C7F3A4DB5", "free_distraction_control"],
+  // Fanboy's Notifications Blocking List
+  ["5BD2BB73-459D-4A74-AF9D-A10157268350", "fb_notifications"],
+  // NoCoin Filter List
+  ["9CC3AF4D-EB89-4100-97C6-4EEE4F8A2E82", "bitcoin_mining_protection"],
+  // Premium - Block cookie consent pop-ups
+  ["588470E8-E163-4CD9-A909-521B2A3BE73F", "cookies-premium"],
+  // AI Search Summaries Filter List
+  ["19EE0193-A63B-48AF-B216-5671DF4FCD2D", "ai_summaries"],
+]);
+
+// Offered in the options page, but not in the filter list index, so the SDK
+// doesn't know it. It is downloaded like a custom filter list.
+const warningRemovalList = {
+  adblockId: "warning_removal",
+  url: "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt",
+};
 
 // Language filter lists are the recommended "ads" lists with languages,
 // except for EasyList. They are identified by their filter list ID.
@@ -38,73 +67,53 @@ function isLanguageRecommendation(recommendation) {
   );
 }
 
-// The Acceptable Ads filter lists keep their AdBlock IDs, which the options
-// pages use. They are identified by their filter list ID.
-const acceptableAdsIds = new Map([
-  [ewe.subscriptions.ACCEPTABLE_ADS_ID, "acceptable_ads"],
-  [ewe.subscriptions.ACCEPTABLE_ADS_PRIVACY_ID, "acceptable_ads_privacy"],
-]);
-
-function isAcceptableAdsRecommendation(recommendation) {
-  return acceptableAdsIds.has(recommendation.id);
-}
-
-function findRecommendation(isMatch, { id, url }) {
+function findRecommendation({ id, url }) {
   return ewe.subscriptions
     .getRecommendations()
     .find(
       (recommendation) =>
-        isMatch(recommendation) &&
-        ((id && recommendation.id === id) ||
-          (url && (recommendation.url === url || recommendation.mv2URL === url))),
+        (id && recommendation.id === id) ||
+        (url && (recommendation.url === url || recommendation.mv2URL === url)),
     );
 }
 
-function findLanguageRecommendation(subscription) {
-  return findRecommendation(isLanguageRecommendation, subscription);
+// Returns the AdBlock ID of a recommended filter list
+function getAdblockId(recommendation) {
+  if (adblockIds.has(recommendation.id)) {
+    return adblockIds.get(recommendation.id);
+  }
+  if (isLanguageRecommendation(recommendation)) {
+    return recommendation.id;
+  }
+  return null;
 }
 
-function findAcceptableAdsRecommendation(subscription) {
-  return findRecommendation(isAcceptableAdsRecommendation, subscription);
-}
-
-function getAcceptableAdsUrl(adblockId) {
-  if (adblockId === "acceptable_ads") {
-    return ewe.subscriptions.ACCEPTABLE_ADS_URL;
-  }
-  if (adblockId === "acceptable_ads_privacy") {
-    return ewe.subscriptions.ACCEPTABLE_ADS_PRIVACY_URL;
-  }
-  return "";
+// Returns the recommended filter list with the given AdBlock ID
+function findRecommendationByAdblockId(adblockId) {
+  return ewe.subscriptions
+    .getRecommendations()
+    .find((recommendation) => getAdblockId(recommendation) === adblockId);
 }
 
 // Adapters & helpers to add the legacy AB 'id' to the ABP subscriptions
-// Also adds the 'language' and 'hidden' properties
+// Also adds the 'language' property
 const SubscriptionAdapter = (function getSubscriptionAdapter() {
   const addAdBlockProperties = function (sub) {
-    let subscription = { ...sub };
-    const { url } = subscription;
-    if (abRecommendationData[url]) {
-      subscription = Object.assign(subscription, abRecommendationData[url]);
-      if (Object.prototype.hasOwnProperty.call(sub, "languages")) {
-        subscription.languages = [].concat(sub.languages);
-      }
-      if (!Object.prototype.hasOwnProperty.call(subscription, "language")) {
-        subscription.language = subscription.languages && subscription.languages.length > 0;
-      }
-    } else {
-      const languageRecommendation = findLanguageRecommendation(subscription);
-      if (languageRecommendation) {
-        subscription.adblockId = languageRecommendation.id;
-        subscription.languages = [].concat(languageRecommendation.languages);
+    const subscription = { ...sub };
+    const recommendation = findRecommendation(subscription);
+    const adblockId = recommendation && getAdblockId(recommendation);
+    if (adblockId) {
+      subscription.adblockId = adblockId;
+      if (isLanguageRecommendation(recommendation)) {
+        subscription.languages = [].concat(recommendation.languages);
         subscription.language = true;
       } else {
-        const acceptableAdsRecommendation = findAcceptableAdsRecommendation(subscription);
-        if (acceptableAdsRecommendation) {
-          subscription.adblockId = acceptableAdsIds.get(acceptableAdsRecommendation.id);
-          subscription.language = false;
-        }
+        subscription.language =
+          Array.isArray(subscription.languages) && subscription.languages.length > 0;
       }
+    } else if (subscription.url === warningRemovalList.url) {
+      subscription.adblockId = warningRemovalList.adblockId;
+      subscription.language = false;
     }
     subscription.correctedURL = subscription.url;
     return subscription;
@@ -112,38 +121,23 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
 
   // Get the URL for the corresponding ID
   const getUrlFromId = function (searchID) {
-    for (const url in abRecommendationData) {
-      const subscription = abRecommendationData[url];
-      const { adblockId } = subscription;
-      if (searchID === adblockId && v3URLCheck(url)) {
-        return url;
-      }
+    if (searchID === warningRemovalList.adblockId) {
+      return warningRemovalList.url;
     }
-    const languageRecommendation = findLanguageRecommendation({ id: searchID });
-    if (languageRecommendation) {
-      return languageRecommendation.url;
+    const recommendation = findRecommendationByAdblockId(searchID);
+    if (recommendation) {
+      return recommendation.url;
     }
-    return getAcceptableAdsUrl(searchID);
+    return "";
   };
 
   // Get the ID for the corresponding URL
   const getIdFromURL = function (searchURL) {
-    for (const url in abRecommendationData) {
-      const subscription = abRecommendationData[url];
-      const { adblockId } = subscription;
-      if (searchURL === url) {
-        return adblockId;
-      }
+    if (searchURL === warningRemovalList.url) {
+      return warningRemovalList.adblockId;
     }
-    const languageRecommendation = findLanguageRecommendation({ url: searchURL });
-    if (languageRecommendation) {
-      return languageRecommendation.id;
-    }
-    const acceptableAdsRecommendation = findAcceptableAdsRecommendation({ url: searchURL });
-    if (acceptableAdsRecommendation) {
-      return acceptableAdsIds.get(acceptableAdsRecommendation.id);
-    }
-    return null;
+    const recommendation = findRecommendation({ url: searchURL });
+    return (recommendation && getAdblockId(recommendation)) || null;
   };
 
   // determine if the specified filter list is language specific
@@ -220,14 +214,8 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
         allSubs[adblockId] = userSubs[adblockId];
       }
     }
-    for (const url in abRecommendationData) {
-      let sub = { ...abRecommendationData[url] };
-      sub.url = url;
-      sub = addAdBlockProperties(sub);
-      const { adblockId } = sub;
-      if (!(adblockId in allSubs)) {
-        allSubs[adblockId] = sub;
-      }
+    if (!(warningRemovalList.adblockId in allSubs)) {
+      allSubs[warningRemovalList.adblockId] = addAdBlockProperties(warningRemovalList);
     }
     return allSubs;
   };

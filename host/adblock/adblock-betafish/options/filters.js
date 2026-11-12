@@ -82,15 +82,13 @@ function replaceAnnoyances(subsList) {
 // current user, read before the lists are prepared
 let aiSummariesRolledOut = false;
 
-// The "Hide AI search summaries" row is hidden while the list is not a
-// recommended subscription yet (entries that come only from
-// betafish-subscriptions.json have no "type") or while the option is not
+// The "Hide AI search summaries" row is hidden while the option is not
 // rolled out to the user. Users who already subscribed keep seeing it.
 function isHiddenAiSummariesList([adblockId, entry]) {
   if (adblockId !== "ai_summaries" || entry.subscribed) {
     return false;
   }
-  return !entry.type || !aiSummariesRolledOut;
+  return !aiSummariesRolledOut;
 }
 
 function cleanUpSubs(subs) {
