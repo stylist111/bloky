@@ -21,6 +21,10 @@ import * as ewe from "@eyeo/webext-ad-filtering-solution";
 import type { Facts, FilterWithMetadata } from "@eyeo/webext-ad-filtering-solution";
 import { FilterOrigin } from "../../filters/shared";
 import { pausedFilterText1, pausedFilterText2 } from "../../pause/shared";
+import { Stats } from "../../../adblockplusui/adblockpluschrome/lib/stats";
+
+const MILLIS_IN_DAY = 24 * 60 * 60 * 1000;
+const ACTIVE_DAYS_WINDOW = 28;
 
 /**
  * The origins of filters added through the extension's own UI. Filters added
@@ -59,6 +63,55 @@ function isCustomAllowlistingFilter(filter: FilterWithMetadata): boolean {
 }
 
 /**
+ * Returns the UTC days, as days since the epoch, on which something was
+ * blocked within the last 28 days including today.
+ *
+ * @returns {number[]}
+ */
+function getRecentActiveDays(): number[] {
+  const today = Math.floor(Date.now() / MILLIS_IN_DAY);
+  const activeDays: number[] = Prefs.get("activeDays") ?? [];
+  return activeDays.filter((day) => day > today - ACTIVE_DAYS_WINDOW);
+}
+
+/**
+ * Returns the number of active days, or undefined until a full 28 days
+ * have been tracked, so partly tracked installs get no usage cohort.
+ *
+ * @returns {number | undefined}
+ */
+function getActiveDaysLast28(): number | undefined {
+  const today = Math.floor(Date.now() / MILLIS_IN_DAY);
+  const trackingStart: number = Prefs.get("activeDaysSince");
+  if (!trackingStart || trackingStart > today - (ACTIVE_DAYS_WINDOW - 1)) {
+    return undefined;
+  }
+  return getRecentActiveDays().length;
+}
+
+/**
+ * Stores the day active day tracking started, if not stored yet.
+ */
+async function startActiveDaysTracking(): Promise<void> {
+  await Prefs.untilLoaded;
+  if (!Prefs.get("activeDaysSince")) {
+    await Prefs.set("activeDaysSince", Math.floor(Date.now() / MILLIS_IN_DAY));
+  }
+}
+
+/**
+ * Adds today to the stored active days, dropping days outside the window.
+ */
+async function recordActiveDay(): Promise<void> {
+  const today = Math.floor(Date.now() / MILLIS_IN_DAY);
+  const activeDays = getRecentActiveDays();
+  if (activeDays.includes(today)) {
+    return;
+  }
+  await Prefs.set("activeDays", [...activeDays, today]);
+}
+
+/**
  * Returns the facts to be used in cohorts and experiments definition
  *
  * @returns {Promise<Facts>}
@@ -80,6 +133,7 @@ export async function getFacts(): Promise<Facts> {
       (Prefs.get("partnerExtensionFound")?.extesnionsIdsFound?.length ?? 0) > 0,
     customFiltersCount: enabledFilters.length,
     customAllowlistingFiltersCount: allowlistingFilters.length,
+    activeDaysLast28: getActiveDaysLast28(),
   };
 }
 
@@ -95,4 +149,6 @@ export function start(): void {
     await ewe.remoteConfig.updateFacts();
   });
   ewe.subscriptions.onRemoved.addListener(ewe.remoteConfig.updateFacts);
+  Stats.on("blocked_total", recordActiveDay);
+  void startActiveDaysTracking();
 }

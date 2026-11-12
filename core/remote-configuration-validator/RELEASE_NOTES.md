@@ -1,6 +1,10 @@
 # Unreleased
 
+- Added support for the `activeDaysLast28` fact with numeric operators.
 - Added support for `blockedPerDay` fact with numeric operators.
+
+# 0.17.0
+
 - Added support for the `customAllowlistingFiltersCount` fact [LOVEAB-102]
 - Added support for `browserVersion` fact with semver operators.
 

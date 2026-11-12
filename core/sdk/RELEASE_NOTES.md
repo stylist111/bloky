@@ -1,5 +1,6 @@
 # Unreleased
 
+- Added the optional `activeDaysLast28` host fact to the `Facts` type.
 - Added the `blockedPerDay` fact for cohorts and experiments: the average
   number of blocked requests per day since install, derived from the
   `blockedCount` and `installDate` facts the host provides. It's left unset

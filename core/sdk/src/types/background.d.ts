@@ -637,6 +637,11 @@ export interface Facts {
    * Whether an ABP or AB co-install has been detected.
    */
   partnerExtensionCoinstalled?: boolean;
+  /**
+   * The number of UTC days in the last 28 days, including today, on which
+   * something was blocked. Undefined until 28 days have been tracked.
+   */
+  activeDaysLast28?: number;
 }
 
 /**

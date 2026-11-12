@@ -367,6 +367,9 @@ async function getDefaultFacts() {
  *    was last blocked, in milliseconds since the epoch.
  * @property {boolean} partnerExtensionCoinstalled - Whether an ABP or AB
  *    co-install has been detected.
+ * @property {number} [activeDaysLast28] - The number of UTC days in the last
+ *    28 days, including today, on which something was blocked. Undefined
+ *    until 28 days have been tracked.
  * @property {number} clientIdStability - Frequency of the most common
  *    client ID (IP address hash) in the client ID history, as a
  *    percentage of all entries. 0 if there isn't enough history yet.

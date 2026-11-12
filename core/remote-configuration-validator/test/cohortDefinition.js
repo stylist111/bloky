@@ -512,4 +512,41 @@ describe("Cohort Data Validation", function () {
       "`invalid operator withinLast for fact: blockedPerDay`",
     ]);
   });
+
+  it("validates activeDaysLast28 with numeric operators", async function () {
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: [
+        {
+          name: "occasional use cohort",
+          conditions: {
+            all: [
+              {
+                fact: "activeDaysLast28",
+                operator: "greaterThanInclusive",
+                value: 8,
+              },
+              {
+                fact: "activeDaysLast28",
+                operator: "lessThanInclusive",
+                value: 20,
+              },
+              {
+                fact: "activeDaysLast28",
+                operator: "withinLast",
+                value: 1,
+              },
+            ],
+          },
+          event: { type: "occasional_use" },
+        },
+      ],
+    };
+    const result = validateRemoteConfig(data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual([
+      "`invalid operator withinLast for fact: activeDaysLast28`",
+    ]);
+  });
 });

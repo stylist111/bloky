@@ -417,6 +417,22 @@ defaults.lastBlockthroughTagDate = 0;
 defaults.lastBaitBlockedDate = 0;
 
 /**
+ * UTC days (days since the epoch) on which something was blocked, covering
+ * the last 28 days. Stays on the device; only the count is used as a fact.
+ *
+ * @type {number[]}
+ */
+defaults.activeDays = [];
+
+/**
+ * UTC day (days since the epoch) on which active day tracking started.
+ * Usage cohorts only apply once 28 days have been tracked.
+ *
+ * @type {number}
+ */
+defaults.activeDaysSince = 0;
+
+/**
  * A timestamp that indicates when the extension was installed
  *
  * @type {number}
