@@ -27,6 +27,7 @@ import {sha256Prefix} from "../../all/hashing.js";
 import sentry from "../sentry.js";
 import {toTrackedFilterListUrl, isActiveFilterList}
   from "./filter-list-urls.js";
+import {getBlockedPerDay} from "./blocked-per-day.js";
 
 const UNKNOWN_COUNTRY_CODE = "unknown";
 let _getFacts = async() => ({});
@@ -319,7 +320,7 @@ async function getDefaultFacts() {
 
 /**
  * Get all facts for condition evaluation: country code,
- * default facts, and host-provided facts combined.
+ * default facts, host-provided facts, and facts derived from them combined.
  *
  * @typedef {Object} Facts
  * @property {string} extName - The extension name.
@@ -342,6 +343,10 @@ async function getDefaultFacts() {
  * @property {boolean} marketingConsent - Whether the user consented to
  *    marketing emails.
  * @property {number} blockedCount - The number of ads blocked by the extension.
+ * @property {number} blockedPerDay - The average number of blocked requests
+ *    per day since install, counting UTC days and the install day as the
+ *    first day, rounded down. Derived from `blockedCount` and `installDate`.
+ *    Undefined if either is unknown.
  * @property {number} customFiltersCount - The number of active custom
  *    (user-added) filters.
  * @property {number} customAllowlistingFiltersCount - The number of active
@@ -380,6 +385,10 @@ export async function getAllFacts() {
   return {
     countryCode,
     ...defaultFacts,
-    ...hostFacts
+    ...hostFacts,
+    blockedPerDay: getBlockedPerDay(
+      hostFacts.blockedCount,
+      hostFacts.installDate
+    )
   };
 }

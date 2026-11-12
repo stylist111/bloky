@@ -554,6 +554,13 @@ export interface Facts {
    */
   blockedCount?: number;
   /**
+   * The average number of blocked requests per day since install, counting
+   * UTC days and the install day as the first day, rounded down. Derived by
+   * the SDK from `blockedCount` and `installDate`. Undefined if either is
+   * unknown.
+   */
+  blockedPerDay?: number;
+  /**
    * The browser name.
    */
   browserName?: string;

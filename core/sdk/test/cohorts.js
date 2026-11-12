@@ -261,6 +261,7 @@ describe("Cohorts", function() {
     const expectedFacts = {
       ...defaultFacts,
       installDate: 1672531200000,
+      blockedPerDay: expect.any(Number),
       aaEnabled: expect.any(Boolean),
       browserLanguage: expect.any(String),
       browserName: expect.any(String),
@@ -328,6 +329,25 @@ describe("Cohorts", function() {
       // Expect the facts snapshot to be logged
       await expectConsoleLogs([
         ["cohorts", "info", "facts_snapshot", expectedFacts]
+      ]);
+    });
+
+    it("sends blockedPerDay rounded down to one significant digit", async function() {
+      await EWE.testing.mockFacts({
+        ...defaultFacts,
+        installDate: Date.now(),
+        blockedCount: 1873
+      });
+      await EWE.testing.mockRemoteConfig({
+        ...DEFAULT_CONFIG,
+        cohorts: cohortsConfig
+      }, countryCode);
+      await EWE.cohorts.sync();
+
+      await expectConsoleLogs([
+        ["cohorts", "info", "facts_snapshot", expect.objectContaining({
+          blockedPerDay: 1000
+        })]
       ]);
     });
 

@@ -1,5 +1,10 @@
 # Unreleased
 
+- Added the `blockedPerDay` fact for cohorts and experiments: the average
+  number of blocked requests per day since install, derived from the
+  `blockedCount` and `installDate` facts the host provides. It's left unset
+  when either is unknown, so conditions that use it are skipped. The facts
+  snapshot sends it rounded down to one significant digit.
 - Added the `customAllowlistingFiltersCount` fact to the `Facts` type and to
   the `facts_snapshot` event schema. Hosts provide it as the number of active
   allowlisting filters the user added themselves, excluding filters added

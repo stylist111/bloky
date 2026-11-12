@@ -457,4 +457,59 @@ describe("Cohort Data Validation", function () {
     expect(result.errors).toEqual([]);
     expect(result.warnings).toEqual([]);
   });
+
+  it("validates blockedPerDay with valid operators", async function () {
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: [
+        {
+          name: "Blocks per day: 1-9",
+          conditions: {
+            all: [
+              {
+                fact: "blockedPerDay",
+                operator: "greaterThanInclusive",
+                value: 1,
+              },
+              {
+                fact: "blockedPerDay",
+                operator: "lessThan",
+                value: 10,
+              },
+            ],
+          },
+          event: { type: "blocks_per_day_1_9" },
+        },
+      ],
+    };
+    expect(validateRemoteConfig(data)).toEqual({ errors: [], warnings: [] });
+  });
+
+  it("reports a date operator for blockedPerDay as a warning", async function () {
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: [
+        {
+          name: "Blocks per day: invalid",
+          conditions: {
+            all: [
+              {
+                fact: "blockedPerDay",
+                operator: "withinLast",
+                value: 86400000,
+              },
+            ],
+          },
+          event: { type: "blocks_per_day_invalid" },
+        },
+      ],
+    };
+    const result = validateRemoteConfig(data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual([
+      "`invalid operator withinLast for fact: blockedPerDay`",
+    ]);
+  });
 });

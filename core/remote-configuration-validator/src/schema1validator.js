@@ -68,6 +68,14 @@ const validOperatorsByFact = {
     "greaterThan",
     "greaterThanInclusive",
   ],
+  blockedPerDay: [
+    "equal",
+    "notEqual",
+    "lessThan",
+    "lessThanInclusive",
+    "greaterThan",
+    "greaterThanInclusive",
+  ],
   isTrial: ["equal", "notEqual"],
   trialDaysLeft: [
     "equal",

@@ -31,6 +31,8 @@ import {
   getCohortsConfig,
   getAllFacts
 } from "../remote-config/storage.js";
+import {reduceBlockedPerDayPrecision}
+  from "../remote-config/blocked-per-day.js";
 
 const emitter = new EventEmitter();
 const cohortsData = new PersistentState("ewe:cohorts", browser.storage.local);
@@ -44,7 +46,7 @@ const onChanged = new EventDispatcher(dispatch => {
 
 /**
  * Removes any high resolution indicators from the facts data, like reducing the
- * precision of timestamps
+ * precision of timestamps and of the average number of blocks per day
  *
  * @param {Facts} facts - The facts to send.
  * @returns {Facts} The same facts, but with high resolution indicators
@@ -65,6 +67,11 @@ function reduceFactPrecision(facts) {
         anonymousFacts[timestampName]
       );
     }
+  }
+
+  if (typeof anonymousFacts.blockedPerDay === "number") {
+    anonymousFacts.blockedPerDay =
+      reduceBlockedPerDayPrecision(anonymousFacts.blockedPerDay);
   }
 
   return anonymousFacts;
