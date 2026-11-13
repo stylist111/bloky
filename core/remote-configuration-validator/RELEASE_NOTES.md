@@ -1,6 +1,11 @@
 # Unreleased
 
+# 0.19.0
+
 - Added support for the `activeDaysLast28` fact with numeric operators.
+
+# 0.18.0
+
 - Added support for `blockedPerDay` fact with numeric operators.
 
 # 0.17.0
