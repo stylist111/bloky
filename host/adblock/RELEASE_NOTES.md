@@ -1,5 +1,8 @@
 # Unreleased
 
+- Reduced background CPU and memory usage when updating filters, blocked-ad
+  counts, and settings by notifying preference listeners directly instead of
+  through `browser.storage.onChanged`.
 - Language filter lists in the Filter lists tab are now named after the
   languages they cover, in those languages (for example "Deutsch"). Lists that
   include EasyList end with "+ EasyList".

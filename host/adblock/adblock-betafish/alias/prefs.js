@@ -514,18 +514,13 @@ export let Prefs = {
     if (typeof value != typeof defaultValue) throw new Error("Attempt to change preference type");
 
     if (value == defaultValue) {
-      let oldValue = overrides[preference];
       delete overrides[preference];
-
-      // Firefox 66 fails to emit storage.local.onChanged events for falsey
-      // values. https://bugzilla.mozilla.org/show_bug.cgi?id=1541449
-      if (!oldValue && info.platform == "gecko" && parseInt(info.platformVersion, 10) == 66)
-        onStorageChanged({ [prefToKey(preference)]: { oldValue } }, "local");
-
+      eventEmitter.emit(preference);
       return browser.storage.local.remove(prefToKey(preference));
     }
 
     overrides[preference] = value;
+    eventEmitter.emit(preference);
     return (customSave.get(preference) || savePref)(preference);
   },
 
@@ -645,20 +640,6 @@ function addPreference(pref) {
   });
 }
 
-function onStorageChanged(changes) {
-  for (let key in changes) {
-    let pref = keyToPref(key);
-    if (pref && pref in defaults) {
-      let change = changes[key];
-      if ("newValue" in change && change.newValue != defaults[pref])
-        overrides[pref] = change.newValue;
-      else delete overrides[pref];
-
-      eventEmitter.emit(pref);
-    }
-  }
-}
-
 async function init() {
   let prefs = Object.keys(defaults);
   prefs.forEach(addPreference);
@@ -698,8 +679,6 @@ async function init() {
       // removing the API, it gives an asynchronous error which we ignore here.
     }
   }
-
-  browser.storage.onChanged.addListener(onStorageChanged);
 
   // Initialize notifications_ignoredcategories pseudo preference
   Object.defineProperty(Prefs, "notifications_ignoredcategories", {
