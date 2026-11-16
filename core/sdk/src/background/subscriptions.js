@@ -39,7 +39,7 @@ import {Prefs} from "./prefs.js";
 import {ServerLogger} from "./telemetry/server-logger.js";
 import {withKeepAlive} from "./keepalive.js";
 import account from "./account/index.js";
-import {REASONS, STATES, record as recordChange,
+import {REASONS, KNOWN_REASONS, STATES, record as recordChange,
         getEntries as getLedgerEntries} from "./subscription-ledger.js";
 
 const ACCEPTABLE_ADS_ID = "0798B6A2-94A4-4ADF-89ED-BEC112FC4C7F";
@@ -135,6 +135,46 @@ export async function hasAcceptableAdsEnabled() {
 }
 
 /**
+ * Puts the bundled subscriptions that each subscription requires, directly
+ * or indirectly, before it, so that a language list comes with EasyList.
+ * @param {Array<Recommendation>} subscriptions The subscriptions to add.
+ * @returns {Array<Recommendation>} The subscriptions and the ones they
+ *   require, each one once.
+ */
+function withRequiredSubscriptions(subscriptions) {
+  const recommendationsById = new Map(
+    Array.from(recommendations(), each => [each.id, each]));
+  const visitedURLs = new Set();
+  const result = [];
+
+  /**
+   * Adds the bundled subscriptions that a subscription requires, and then
+   * the subscription itself, unless it was added already.
+   * @param {Recommendation} subscription The subscription to add.
+   */
+  function visit(subscription) {
+    // Marking before following `requires` stops cycles from recursing.
+    if (visitedURLs.has(subscription.url)) {
+      return;
+    }
+    visitedURLs.add(subscription.url);
+
+    for (const id of subscription.requires || []) {
+      const required = recommendationsById.get(id);
+      if (required) {
+        visit(required);
+      }
+    }
+    result.push(subscription);
+  }
+
+  for (const subscription of subscriptions) {
+    visit(subscription);
+  }
+  return result;
+}
+
+/**
  * @ignore
  * @param {string} uiLanguage UI language
  * @returns {{
@@ -173,6 +213,12 @@ export function getDefaultSubscriptions(uiLanguage) {
   for (let subscription of recommendations()) {
     switch (subscription.type) {
       case "ads":
+        // A list that combines others is replaced by a language list and
+        // the lists it requires.
+        if (subscription.includes && subscription.includes.length > 0) {
+          break;
+        }
+
         if (subscription.languages.includes(currentLang)){
           hasCurrentLang = true;
           adSubscriptions.push(subscription);
@@ -199,6 +245,7 @@ export function getDefaultSubscriptions(uiLanguage) {
   if (adSubscriptions.length == 0) {
     adSubscriptions = adSubscriptionsDefaultLang;
   }
+  adSubscriptions = withRequiredSubscriptions(adSubscriptions);
 
   // if we have the preferred AA in the list - use it only,
   // otherwise use all listed AA subscriptions
@@ -900,6 +947,9 @@ export default {
    * subscriptions from the EWE.start() call.
    * Subscriptions are selected based on relevant language, type of
    * circumvention, and type of allowing.
+   * Lists that combine other lists (those with `includes`) aren't selected.
+   * Instead, each selected list brings the bundled lists it `requires`,
+   * including the ones those require in turn.
    * @param {string} [uiLanguage] The relevant language used for determining
    * which subscriptions to add. If omitted or null, browser.i18n.getUILanguage
    * will be used. If browser.i18n.getUILanguage is unavailable,
@@ -937,6 +987,14 @@ export default {
 
     if (subscriptions.length === 0) {
       return;
+    }
+
+    // Set before adding, so that it holds even if the extension stops part
+    // way. Keep the first reason, so that the recovery after a partly failed
+    // first run doesn't report a new install as a recovery.
+    if (Prefs.language_only_filter_lists === null) {
+      Prefs.language_only_filter_lists =
+        KNOWN_REASONS.has(reason) ? reason : REASONS.UNKNOWN;
     }
 
     // Keep adding the remaining subscriptions if one fails, e.g. when its

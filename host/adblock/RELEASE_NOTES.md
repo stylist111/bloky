@@ -1,5 +1,8 @@
 # Unreleased
 
+- New installs whose browser language has its own filter list now get EasyList
+  and that filter list separately, instead of one filter list combining both.
+  Existing installs keep their filter lists.
 - Language filter lists in the Filter lists tab are now named after the
   languages they cover, in those languages (for example "Deutsch"). Lists that
   include EasyList end with "+ EasyList".

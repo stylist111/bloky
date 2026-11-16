@@ -21,18 +21,21 @@ import env from "./environment.js";
 import {mock} from "./mock/mock.js";
 import expect from "expect";
 
-import {subAntiCVLocal, subEasylistLocal, subAcceptableAdsLocal}
+import {subAntiCVLocal, subEasylistLocal, subAcceptableAdsLocal,
+        subEasylistLive, subEasylistPlusGermanyLive, subEasylistGermanyLive}
   from "../../fixtures/subscriptions.js";
 
 describe("EWE.subscriptions", function() {
   let subscriptions;
   let migrate;
   let updateSubscriptionInformation;
+  let getDefaultSubscriptions;
 
   async function mockAndImport(addAliases = null) {
     let module = await mock("subscriptions.js", null, addAliases);
     subscriptions = module.default;
-    ({migrate, updateSubscriptionInformation} = module);
+    ({migrate, updateSubscriptionInformation,
+      getDefaultSubscriptions} = module);
   }
 
   const LEDGER_KEY = "ewe:subscriptionLedger";
@@ -109,6 +112,8 @@ describe("EWE.subscriptions", function() {
 
       let enabledRulesets;
       let failingIds;
+      let prefs;
+      let markerWhenEnabling;
 
       after(function() {
         // eslint-disable-next-line no-undef
@@ -119,6 +124,9 @@ describe("EWE.subscriptions", function() {
         // eslint-disable-next-line no-undef
         global.addonBundledSubscriptions =
           defaults.map(({id, url}) => ({id, url}));
+        prefs = {language_only_filter_lists: null};
+        env.setPrefs(prefs);
+        markerWhenEnabling = [];
         await mockAndImport(["./info.js"]);
         env.setRecommendations(defaults);
         env.setFilterStorageSubscriptions([]);
@@ -142,6 +150,7 @@ describe("EWE.subscriptions", function() {
         Object.assign(env.browser.declarativeNetRequest, {
           getEnabledRulesets: () => Promise.resolve([...enabledRulesets]),
           updateEnabledRulesets({enableRulesetIds}) {
+            markerWhenEnabling.push(prefs.language_only_filter_lists);
             let failingId =
               enableRulesetIds.find(id => failingIds.includes(id));
             if (failingId) {
@@ -179,6 +188,200 @@ describe("EWE.subscriptions", function() {
         expect(error.message).toContain(subAntiCVLocal.id);
         expect(enabledRulesets).toEqual([subAcceptableAdsLocal.id]);
       });
+
+      it("records that the installation uses language-only lists", async function() {
+        failingIds = [];
+
+        await subscriptions.addDefaults("en");
+
+        expect(prefs.language_only_filter_lists).toBe("default");
+      });
+
+      it("records the reason the defaults were added for", async function() {
+        failingIds = [];
+
+        await subscriptions.addDefaults("en", true, {reason: "recovery"});
+
+        expect(prefs.language_only_filter_lists).toBe("recovery");
+      });
+
+      it("records it even if adding some of the defaults fails", async function() {
+        await expect(subscriptions.addDefaults("en"))
+          .rejects.toThrow(DNR_ERROR);
+
+        expect(prefs.language_only_filter_lists).toBe("default");
+      });
+
+      it("records it before it adds the defaults", async function() {
+        failingIds = [];
+
+        await subscriptions.addDefaults("en");
+
+        expect(markerWhenEnabling[0]).toBe("default");
+      });
+
+      it("keeps the first reason when the defaults are added again", async function() {
+        await expect(subscriptions.addDefaults("en"))
+          .rejects.toThrow(DNR_ERROR);
+        await expect(
+          subscriptions.addDefaults("en", true, {reason: "recovery"})
+        ).rejects.toThrow(DNR_ERROR);
+
+        expect(prefs.language_only_filter_lists).toBe("default");
+      });
+
+      it("records an unknown reason as unknown", async function() {
+        failingIds = [];
+
+        await subscriptions.addDefaults("en", true, {reason: "not-a-reason"});
+
+        expect(prefs.language_only_filter_lists).toBe("unknown");
+      });
+
+      it("doesn't record it when an installation keeps its subscriptions", async function() {
+        // eslint-disable-next-line no-undef
+        const {CountableSubscription} = global.subscriptionClasses;
+        env.setFilterStorageSubscriptions([new CountableSubscription()]);
+
+        await subscriptions.addDefaults("en");
+
+        expect(enabledRulesets).toEqual([]);
+        expect(prefs.language_only_filter_lists).toBeNull();
+      });
+    });
+  });
+
+  describe("getDefaultSubscriptions()", function() {
+    const LIST_URL = "https://easylist-downloads.adblockplus.org/v3/full";
+    const listeFR = {
+      id: "8D421590-1A68-4B68-BE50-04E17C09460E",
+      type: "ads",
+      languages: ["fr"],
+      title: "Liste FR",
+      requires: [subEasylistLive.id],
+      url: `${LIST_URL}/liste_fr.txt`
+    };
+    const listeAR = {
+      id: "3D60E303-1141-4775-B800-834177922876",
+      type: "ads",
+      languages: ["ar"],
+      title: "Liste AR",
+      requires: [subEasylistLive.id, listeFR.id],
+      url: `${LIST_URL}/liste_ar.txt`
+    };
+    const listeARPlusListeFRPlusEasylist = {
+      id: "684A25C6-6B5D-458A-8A2B-BAC0A12B0B15",
+      type: "ads",
+      languages: ["ar"],
+      title: "Liste AR+Liste FR+EasyList",
+      includes: [subEasylistLive.id, listeFR.id, listeAR.id],
+      url: `${LIST_URL}/liste_ar+liste_fr+easylist.txt`
+    };
+    const nonAdSubscriptions = [subAcceptableAdsLocal, subAntiCVLocal];
+
+    function getDefaultURLs(uiLanguage) {
+      const {chosenSubscriptions} = getDefaultSubscriptions(uiLanguage);
+      return chosenSubscriptions.map(({url}) => url);
+    }
+
+    function urlsOf(...recommendations) {
+      return recommendations.map(({url}) => url);
+    }
+
+    it("picks a language list and the lists it requires instead of a combined list", function() {
+      env.setRecommendations([
+        subEasylistLive, subEasylistPlusGermanyLive, subEasylistGermanyLive,
+        ...nonAdSubscriptions
+      ]);
+
+      expect(getDefaultURLs("de")).toEqual(urlsOf(
+        subEasylistLive, subEasylistGermanyLive, ...nonAdSubscriptions
+      ));
+      expect(getDefaultSubscriptions("de").hasCurrentLang).toBe(true);
+    });
+
+    it("picks EasyList, Liste FR and Liste AR for Arabic", function() {
+      env.setRecommendations([
+        subEasylistLive, listeARPlusListeFRPlusEasylist, listeFR, listeAR,
+        ...nonAdSubscriptions
+      ]);
+
+      expect(getDefaultURLs("ar")).toEqual(urlsOf(
+        subEasylistLive, listeFR, listeAR, ...nonAdSubscriptions
+      ));
+    });
+
+    it("follows the lists that required lists require", function() {
+      const listeARRequiringListeFR = {...listeAR, requires: [listeFR.id]};
+      env.setRecommendations([
+        subEasylistLive, listeFR, listeARRequiringListeFR,
+        ...nonAdSubscriptions
+      ]);
+
+      expect(getDefaultURLs("ar")).toEqual(urlsOf(
+        subEasylistLive, listeFR, listeARRequiringListeFR,
+        ...nonAdSubscriptions
+      ));
+    });
+
+    it("falls back to the default language when only a combined list matches", function() {
+      env.setRecommendations([
+        subEasylistLive, subEasylistPlusGermanyLive, ...nonAdSubscriptions
+      ]);
+
+      const defaults = getDefaultSubscriptions("de");
+      expect(defaults.hasCurrentLang).toBe(false);
+      expect(defaults.hasDefaultLang).toBe(true);
+      expect(getDefaultURLs("de")).toEqual(urlsOf(
+        subEasylistLive, ...nonAdSubscriptions
+      ));
+    });
+
+    it("skips required lists that aren't bundled", function() {
+      env.setRecommendations([subEasylistGermanyLive, ...nonAdSubscriptions]);
+
+      expect(getDefaultURLs("de")).toEqual(urlsOf(
+        subEasylistGermanyLive, ...nonAdSubscriptions
+      ));
+    });
+
+    it("adds each list once when lists require each other", function() {
+      const first = {
+        id: "first", type: "ads", languages: ["de"], requires: ["second"],
+        url: "https://example.com/first.txt"
+      };
+      const second = {
+        id: "second", type: "ads", languages: ["de"], requires: ["first"],
+        url: "https://example.com/second.txt"
+      };
+      env.setRecommendations([first, second, ...nonAdSubscriptions]);
+
+      expect(getDefaultURLs("de")).toEqual(urlsOf(
+        second, first, ...nonAdSubscriptions
+      ));
+    });
+
+    it("adds a list that requires itself once", function() {
+      const selfRequiring = {
+        id: "self", type: "ads", languages: ["de"], requires: ["self"],
+        url: "https://example.com/self.txt"
+      };
+      env.setRecommendations([selfRequiring, ...nonAdSubscriptions]);
+
+      expect(getDefaultURLs("de")).toEqual(urlsOf(
+        selfRequiring, ...nonAdSubscriptions
+      ));
+    });
+
+    it("keeps picking EasyList for English", function() {
+      env.setRecommendations([
+        subEasylistLive, subEasylistPlusGermanyLive, subEasylistGermanyLive,
+        ...nonAdSubscriptions
+      ]);
+
+      expect(getDefaultURLs("en")).toEqual(urlsOf(
+        subEasylistLive, ...nonAdSubscriptions
+      ));
     });
   });
 

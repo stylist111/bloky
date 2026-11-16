@@ -71,6 +71,11 @@ describe("Recommendations", function() {
     for (let name of ["languages"]) {
       assert.deepEqual(recommendation[name], source[name] || []);
     }
+
+    // Optional array values.
+    for (const name of ["includes"]) {
+      assert.deepEqual(recommendation[name], source[name]);
+    }
   }
 
   function checkImmutability(recommendation, source) {

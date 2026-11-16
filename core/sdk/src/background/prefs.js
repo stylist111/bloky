@@ -61,6 +61,10 @@ export const defaults = Object.create({
   migration_filter_errors: [],
   migration_subscription_errors: [],
   migration_state: MIGRATED_TO_MV2,
+  // Why this installation first got EasyList plus language-only filter lists
+  // instead of combined "+EasyList" filter lists, as a subscription ledger
+  // reason (e.g. "default"), or null if it hasn't changed over yet.
+  language_only_filter_lists: null,
   edge_one_click_allowlisting_delay: 2 * MILLIS_IN_SECOND,
   cdp_opt_in_out: CDP_OPTED_IN,
   cdp_session_expiration_interval: 30 * MILLIS_IN_MINUTE,

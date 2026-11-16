@@ -1,5 +1,19 @@
 # Unreleased
 
+## Breaking Changes
+
+- `subscriptions.addDefaults()` no longer picks filter lists that combine
+  other lists (those with `includes`, such as "EasyList Germany+EasyList").
+  Instead, each language list it picks brings the bundled lists it `requires`,
+  including the lists those require in turn. A German UI language now gets
+  EasyList and EasyList Germany. Integrators that bundle only the combined
+  lists, or rely on the built-in recommendations when `EWE.start()` gets no
+  bundled subscriptions, now get the lists for the manifest's
+  `default_locale` instead, which is EasyList alone for English. If
+  `default_locale` isn't English, **`addDefaults()` throws "No default
+  language subscription"** for every UI language. Bundle the language lists
+  next to EasyList to avoid both.
+
 # 5.0.0 - 2026-11-13
 
 - Added the optional `activeDaysLast28` host fact to the `Facts` type.

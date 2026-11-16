@@ -65,7 +65,7 @@ export const STATES = Object.freeze({
   REMOVED: "removed"
 });
 
-const KNOWN_REASONS = new Set(Object.values(REASONS));
+export const KNOWN_REASONS = new Set(Object.values(REASONS));
 
 const ledger = new PersistentState(
   "ewe:subscriptionLedger", browser.storage.local

@@ -1,5 +1,9 @@
 # Unreleased
 
+- New installs whose browser language has its own filter list now get EasyList
+  and that filter list separately, instead of one filter list combining both.
+  Existing installs keep their filter lists.
+
 # 4.51.0 - 2026-11-10
 
 - Added extension install time to the uninstall URL.

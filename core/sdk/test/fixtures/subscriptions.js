@@ -168,6 +168,23 @@ export const subAntiCVLive = {
   mv2_url: "https://easylist-downloads.adblockplus.org/abp-filters-anti-cv.txt"
 };
 
+// Subscriptions listed in test/scripts/custom-subscriptions.json only
+
+export const subEasylistGermanyLive = {
+  id: "4337FB2B-A95C-44D5-B78D-11AD40F7711B",
+  type: "ads",
+  languages: [
+    "de"
+  ],
+  title: "EasyList Germany",
+  homepage: "https://easylist.to/",
+  requires: [
+    "8C13E995-8F06-4927-BEA7-6C845FB7EEBF"
+  ],
+  url: "https://easylist-downloads.adblockplus.org/v3/full/easylistgermany.txt",
+  mv2_url: "https://easylist-downloads.adblockplus.org/easylistgermany.txt"
+};
+
 // Subscriptions not listed anywhere else
 export const subTestUpdatable2 = {
   id: "00000000-0000-0000-0000-000000000060",

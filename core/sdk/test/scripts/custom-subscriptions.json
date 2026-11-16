@@ -162,6 +162,20 @@
     "mv2_url": "https://easylist-downloads.adblockplus.org/easylistgermany+easylist.txt"
   },
   {
+    "id": "4337FB2B-A95C-44D5-B78D-11AD40F7711B",
+    "type": "ads",
+    "languages": [
+      "de"
+    ],
+    "title": "EasyList Germany",
+    "homepage": "https://easylist.to/",
+    "requires": [
+      "8C13E995-8F06-4927-BEA7-6C845FB7EEBF"
+    ],
+    "url": "https://easylist-downloads.adblockplus.org/v3/full/easylistgermany.txt",
+    "mv2_url": "https://easylist-downloads.adblockplus.org/easylistgermany.txt"
+  },
+  {
     "id": "D4028CDD-3D39-4624-ACC7-8140F4EC3238",
     "type": "circumvention",
     "title": "ABP filters",
