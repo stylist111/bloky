@@ -66,6 +66,7 @@ const crumbsBannerServerLogger = new ewe.telemetry.ServerLogger(
 const ALLOWED_PROTOCOLS = /^(?:data|https):/;
 const MIDDLE_MOUSE_BUTTON = 1;
 const CRUMBS_BANNER_ORIGIN = "https://adblockplus.org";
+const EASYLIST_ID = "8C13E995-8F06-4927-BEA7-6C845FB7EEBF";
 
 export const emitter = new EventEmitter();
 
@@ -693,6 +694,42 @@ function setPrivacyConflict() {
 }
 
 /**
+ * Checks if the installation is offered the language-only filter lists,
+ * which it gets next to EasyList instead of the combined ones
+ *
+ * @returns {boolean}
+ */
+function usesLanguageOnlyLists() {
+  return Object.values(subscriptionsMap).some(
+    ({ hidden, recommended, requires }) =>
+      recommended === "ads" && requires?.length > 0 && !hidden
+  );
+}
+
+/**
+ * Checks if EasyList is enabled. The filter lists that combine it with a
+ * language one aren't offered to installations that use language-only filter
+ * lists, so they don't count.
+ *
+ * @returns {boolean}
+ */
+function isEasyListEnabled() {
+  return Object.values(subscriptionsMap).some(
+    ({ disabled, id }) => id === EASYLIST_ID && disabled === false
+  );
+}
+
+/**
+ * Shows the EasyList notices while an installation that uses language-only
+ * filter lists doesn't have EasyList enabled
+ */
+function updateEasyListNotice() {
+  const isHidden = !usesLanguageOnlyLists() || isEasyListEnabled();
+  for (const notice of $$(".easylist-notice"))
+    notice.setAttribute("aria-hidden", isHidden);
+}
+
+/**
  * The event listener for a click
  *
  * @param {Event} e event send in from the listener
@@ -943,6 +980,13 @@ function execAction(action, element) {
         "options_general"
       );
       return true;
+    case "turn-on-easylist": {
+      const easylist = Object.values(subscriptionsMap).find(
+        ({ id }) => id === EASYLIST_ID
+      );
+      addEnableSubscription(easylist.url);
+      return true;
+    }
     case "update-all-subscriptions":
       browser.runtime.sendMessage({
         type: "subscriptions.update"
@@ -1533,6 +1577,8 @@ function onSubscriptionMessage(action, subscription, ...args) {
           setPrivacyConflict();
           break;
       }
+
+      updateEasyListNotice();
     })
     .catch(dispatchError);
 }

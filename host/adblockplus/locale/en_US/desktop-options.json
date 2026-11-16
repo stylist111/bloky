@@ -188,6 +188,18 @@
     "description": "Language section language list empty text in General tab",
     "message": "You don't have any language-specific filters."
   },
+  "options_easylist_notice_title": {
+    "description": "Bold start of the notice shown in the General and Advanced tabs while EasyList is turned off. \"EasyList\" is the name of a filter list, don't translate it.",
+    "message": "EasyList is turned off."
+  },
+  "options_easylist_notice_description": {
+    "description": "Text of the EasyList notice, right after \"EasyList is turned off.\" \"it\" is EasyList.",
+    "message": "Adblock Plus needs it to block ads on most websites, so we recommend always keeping it on."
+  },
+  "options_easylist_notice_turn_on": {
+    "description": "Button in the EasyList notice that adds EasyList or turns it back on. \"EasyList\" is the name of a filter list, don't translate it.",
+    "message": "Turn on EasyList"
+  },
   "options_language_change": {
     "description": "Language section language list single entry text in General tab",
     "message": "change"

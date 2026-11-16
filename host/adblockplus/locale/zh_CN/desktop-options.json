@@ -340,6 +340,15 @@
   "options_language_empty": {
     "message": "您没有任何特定语言的过滤。"
   },
+  "options_easylist_notice_title": {
+    "message": "EasyList 已关闭。"
+  },
+  "options_easylist_notice_description": {
+    "message": "Adblock Plus 需要它来阻止大多数网站上的广告，因此我们建议您始终保持开启。"
+  },
+  "options_easylist_notice_turn_on": {
+    "message": "开启 EasyList"
+  },
   "options_language_filter_list": {
     "message": "语言过滤列表"
   },

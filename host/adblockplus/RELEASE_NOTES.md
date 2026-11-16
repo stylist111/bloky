@@ -1,5 +1,8 @@
 # Unreleased
 
+- On installs that get EasyList and language filter lists separately, the
+  settings page now shows a notice while EasyList is turned off, with a button
+  that turns it back on.
 - New installs are now offered language filter lists without EasyList (for
   example "Deutsch") in the settings page and in language filter list
   recommendations, to match the filter lists they get. Existing installs keep

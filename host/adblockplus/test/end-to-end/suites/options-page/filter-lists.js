@@ -362,6 +362,57 @@ export default () => {
     }
   });
 
+  it("shows the EasyList notice while EasyList is off", async function () {
+    const { filterlist, trashBtn, toggle } = getFLSelectors("EasyList");
+    const generalNotice = "#easylist-notice-general";
+    const advancedNotice = "#easylist-notice-advanced";
+    const turnOnButton = '[data-action="turn-on-easylist"]';
+
+    try {
+      // Removing EasyList shows the notice, also without a language list
+      await clickOnDisplayedElement(trashBtn, { timeout: 4000 });
+      await waitForNotDisplayed(filterlist);
+      await getDisplayedElement(advancedNotice, { timeout: 3000 });
+
+      // Its button adds EasyList back
+      await clickOnDisplayedElement(`${advancedNotice} ${turnOnButton}`);
+      await getDisplayedElement(filterlist, { timeout: 5000 });
+      await waitForBackgroundState("EasyList", true);
+      await waitForNotDisplayed(advancedNotice, { timeout: 3000 });
+
+      // With Deutsch, turning EasyList off shows the notice in both tabs
+      await initOptionsGeneralTab(getOptionsHandle());
+      await addLanguageFilterList("Deutsch", { isOptionsGeneralTab: true });
+      await initOptionsAdvancedTab(getOptionsHandle());
+      await clickFLCheckboxAndCheck(toggle, {
+        enable: false,
+        isToggle: true,
+        name: "EasyList"
+      });
+      await waitForBackgroundState("EasyList", false);
+      const title = await getDisplayedElement(`${advancedNotice} strong`, {
+        timeout: 3000
+      });
+      expect(await title.getText()).toEqual("EasyList is turned off.");
+      await initOptionsGeneralTab(getOptionsHandle());
+      await getDisplayedElement(generalNotice, { timeout: 3000 });
+
+      // It's still shown when the settings page is opened again
+      await driver.navigate().refresh();
+      await initOptionsGeneralTab(getOptionsHandle());
+      await getDisplayedElement(generalNotice, { timeout: 5000 });
+
+      // Its button turns EasyList back on
+      await clickOnDisplayedElement(`${generalNotice} ${turnOnButton}`);
+      await waitForBackgroundState("EasyList", true);
+      await waitForNotDisplayed(generalNotice, { timeout: 3000 });
+      await initOptionsAdvancedTab(getOptionsHandle());
+      await waitForNotDisplayed(advancedNotice, { timeout: 3000 });
+    } finally {
+      await restoreEasyListOnly(["EasyList Germany"]);
+    }
+  });
+
   it("removes and adds back a filter list", async function () {
     const name = "EasyList";
     const langName = "English";

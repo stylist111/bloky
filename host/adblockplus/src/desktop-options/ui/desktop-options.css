@@ -1046,6 +1046,51 @@ html[dir="rtl"] #hide-tracking-warning {
   text-decoration: underline;
 }
 
+/*
+  EasyList notice
+ */
+
+/* The grid row grows from 0fr to 1fr, so that the notice slides in and out */
+.easylist-notice {
+  display: grid;
+  grid-template-rows: 1fr;
+  margin-bottom: var(--margin-primary);
+  transition:
+    grid-template-rows 0.2s ease-out,
+    margin-bottom 0.2s ease-out,
+    visibility 0.2s;
+}
+
+.easylist-notice[aria-hidden="true"] {
+  grid-template-rows: 0fr;
+  margin-bottom: 0;
+  visibility: hidden;
+}
+
+.easylist-notice > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.easylist-notice p {
+  margin: 0;
+  padding: var(--padding-secondary) var(--padding-primary);
+  border-inline-start: var(--border-width-thick) solid var(--color-error);
+  border-radius: var(--border-radius);
+  background-color: var(--background-color-error);
+}
+
+.easylist-notice .link {
+  padding: 0;
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .easylist-notice {
+    transition: none;
+  }
+}
+
 #acceptable-ads ul {
   position: relative;
   padding-left: 2.2rem;

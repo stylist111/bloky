@@ -340,6 +340,15 @@
   "options_language_empty": {
     "message": "U hebt geen taalspecifieke filters."
   },
+  "options_easylist_notice_title": {
+    "message": "EasyList is uitgeschakeld."
+  },
+  "options_easylist_notice_description": {
+    "message": "Adblock Plus heeft deze nodig om advertenties op de meeste websites te blokkeren. We raden daarom aan deze altijd ingeschakeld te houden."
+  },
+  "options_easylist_notice_turn_on": {
+    "message": "EasyList inschakelen"
+  },
   "options_language_filter_list": {
     "message": "Taalfilterlijsten"
   },
