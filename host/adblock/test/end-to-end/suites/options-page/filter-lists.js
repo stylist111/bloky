@@ -65,9 +65,17 @@ export default () => {
   it("shows the built in language filter list dropdown", async function () {
     const dropdown = await getDisplayedElement("#language_select");
     const actualLanguageLists = [];
+    const hiddenLanguageListNames = [];
     for (const option of await dropdown.findElements(By.css("option"))) {
       const name = await option.getAttribute("value");
       if (!name) {
+        continue;
+      }
+
+      // A new install gets EasyList plus language-only lists, so the lists
+      // that also include EasyList are hidden
+      if (await option.getAttribute("hidden")) {
+        hiddenLanguageListNames.push(name);
         continue;
       }
 
@@ -76,11 +84,9 @@ export default () => {
     }
 
     expect(actualLanguageLists).toEqual(
-      [...languageFilterLists, ...languageOnlyFilterLists].map(({ name, text }) => ({
-        name,
-        text,
-      })),
+      languageOnlyFilterLists.map(({ name, text }) => ({ name, text })),
     );
+    expect(hiddenLanguageListNames).toEqual(languageFilterLists.map(({ name }) => name));
   });
 
   it("updates all filter lists", async function () {
@@ -205,15 +211,44 @@ export default () => {
   });
 
   it("adds and removes a language filter list", async function () {
-    // ABPVN List+EasyList
-    const name = "1C571EC7-6E52-47CC-B04A-4B3008D0AEBE";
-    const { checkboxSelector } = languageFilterLists.find((fl) => fl.name === name);
+    // ABPVN List
+    const name = "03648752-31EE-4FD0-85C1-20B07C5551C3";
+    const { checkboxSelector } = languageOnlyFilterLists.find((fl) => fl.name === name);
+    const easylist = defaultFilterLists.find((fl) => fl.name === "easylist");
 
     await clickOnDisplayedElement(`#language_select > option[value="${name}"]`);
     await checkSubscriptionsState([{ name, enabled: true, checkboxSelector }], {
       regexp: /updated|Subscribed|Fetching/,
     });
+    // EasyList, which it requires, was already there and stays subscribed
+    expect(await isCheckboxPropertyEnabled(easylist.checkboxSelector)).toEqual(true);
 
+    await driver.sleep(1500); // Clicking right after subscribed may be ineffective
+    await clickFilterlist(name);
+    await waitForNotDisplayed(`[name="${name}"]`);
+  });
+
+  it("adds EasyList back with a language filter list that requires it", async function () {
+    // ABPVN List
+    const name = "03648752-31EE-4FD0-85C1-20B07C5551C3";
+    const { checkboxSelector } = languageOnlyFilterLists.find((fl) => fl.name === name);
+    const easylist = defaultFilterLists.find((fl) => fl.name === "easylist");
+
+    await clickFilterlist(easylist.name, easylist.checkboxSelector, false);
+    await getDisplayedElement("#easylist_info");
+
+    await driver.sleep(1000); // Selecting right after unsubscribed may be ineffective
+    await clickOnDisplayedElement(`#language_select > option[value="${name}"]`);
+    await checkSubscriptionsState(
+      [
+        { name, enabled: true, checkboxSelector },
+        { name: easylist.name, enabled: true, checkboxSelector: easylist.checkboxSelector },
+      ],
+      { timeout: 5000, regexp: /updated|Subscribed|Fetching/ },
+    );
+    await waitForNotDisplayed("#easylist_info");
+
+    // Cleanup
     await driver.sleep(1500); // Clicking right after subscribed may be ineffective
     await clickFilterlist(name);
     await waitForNotDisplayed(`[name="${name}"]`);

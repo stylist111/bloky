@@ -360,6 +360,12 @@ export interface Recommendation {
    * (Manifest V3 only).
    */
   mv2URL?: string;
+  /**
+   * True if the subscription shouldn't be offered to users, because it
+   * belongs to the other way of picking language lists than the one this
+   * installation uses.
+   */
+  hidden: boolean;
 }
 
 /**

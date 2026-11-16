@@ -111,6 +111,10 @@ export interface SerializableFilterError {
  */
 export interface SerializableRecommendation {
   /**
+   * The identifier for this subscription.
+   */
+  id: string;
+  /**
    * The languages that this recommendation would match to.
    */
   languages: string[];
@@ -126,6 +130,16 @@ export interface SerializableRecommendation {
    * Where the recommended subscription can be found in plain text.
    */
   url: string;
+  /**
+   * Whether the subscription shouldn't be offered to the user, because it
+   * belongs to the other way of picking language filter lists than the one
+   * the user is on.
+   */
+  hidden: boolean;
+  /**
+   * The identifiers of the subscriptions that this one depends on, if any.
+   */
+  requires?: string[];
 }
 
 /**

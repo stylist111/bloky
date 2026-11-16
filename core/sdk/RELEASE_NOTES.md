@@ -1,5 +1,12 @@
 # Unreleased
 
+- Added the `hidden` property to the subscriptions returned by
+  `subscriptions.getRecommendations()`. It's true for the filter lists that
+  shouldn't be offered to users: language-only filter lists until
+  `subscriptions.addDefaults()` has picked EasyList plus language-only filter
+  lists for the installation (also when that's EasyList alone), and combined
+  "+EasyList" filter lists from then on. `getRecommendations()` still returns
+  them.
 - Added a value for the language-only filter lists to the
   `filter_lists_ledger` client attribute, as
   `<hash>:requested_<n>:applied_<m>`, where the hash is that of
@@ -16,6 +23,17 @@
 
 ## Breaking Changes
 
+- Once `subscriptions.addDefaults()` has picked EasyList plus language-only
+  filter lists for an installation (also when that's EasyList alone),
+  `subscriptions.add()` with a bundled filter list that isn't added yet, and
+  `subscriptions.enable()` with a disabled one, first add the bundled filter
+  lists that it `requires`, directly or indirectly, with the same `reason`, and
+  enable the ones that were added but disabled. Required filter lists that are
+  already enabled are left as they are. If one of them fails, the filter list
+  itself is still added or enabled, and the errors are thrown afterwards.
+  Integrators that add or enable such a list for these installations now get
+  its required lists too. Restoring subscriptions from the ledger and
+  migrating them keep their recorded state instead.
 - `subscriptions.addDefaults()` no longer picks filter lists that combine
   other lists (those with `includes`, such as "EasyList Germany+EasyList").
   Instead, each language list it picks brings the bundled lists it `requires`,

@@ -305,6 +305,21 @@ describe("SubscriptionAdapter", () => {
       expect(subscriptions).not.toHaveProperty("undefined");
     });
 
+    it("passes on which language filter lists the SDK hides", async () => {
+      ewe.subscriptions.getRecommendations.mockReturnValue(
+        getRecommendations(3).map((recommendation) => ({
+          ...recommendation,
+          hidden: recommendation.id === germanPlusEasyListId,
+        })),
+      );
+      const SubscriptionAdapter = await importAdapter(3);
+
+      const subscriptions = await SubscriptionAdapter.getAllSubscriptionsMinusText();
+
+      expect(subscriptions[germanPlusEasyListId]).toMatchObject({ hidden: true });
+      expect(subscriptions[germanId]).toMatchObject({ hidden: false });
+    });
+
     it("does not treat EasyList as a language filter list", async () => {
       const SubscriptionAdapter = await importAdapterWithRecommendations(3);
 

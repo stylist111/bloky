@@ -809,6 +809,7 @@ function LanguageSelectUtil() {}
 // Inputs:
 //   filterList:object - An entry from a filterListSections array.
 //   index:int - The position in the language select where this option should appear.
+// The SDK marks the language filter lists that the user isn't offered as hidden
 function OptionForFilterList(filterList, index) {
   this.optionTag = $("<option>", {
     value: filterList.adblockId,
@@ -1148,6 +1149,11 @@ async function onFilterChangeHandler(action, items) {
             .prev()
             .find("input")
             .prop("checked", true);
+        }
+        // EasyList can be added in the background, along with a language
+        // filter list that requires it
+        if (entry.adblockId === "easylist") {
+          $("#easylist_info").slideUp();
         }
       }
       if (eventAction && eventAction === "subscription.removed") {

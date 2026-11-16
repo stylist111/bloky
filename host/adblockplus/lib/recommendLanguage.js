@@ -38,7 +38,7 @@ const lastVisitsKey = "lastVisits";
 const session = new SessionStorage("recommendLanguage");
 
 let recommendationByLocale;
-let recommendationUrls;
+let recommendationsByUrl;
 
 async function addVisit(url, locale) {
   const domain = new URL(url).hostname;
@@ -107,16 +107,23 @@ async function getTabLanguage(tabId) {
   }
 }
 
-async function getInstalledRecommendationsCount() {
-  let count = 0;
-
+async function getInstalledRecommendations() {
+  const installed = [];
   for (const subscription of await ewe.subscriptions.getSubscriptions()) {
-    if (!recommendationUrls.has(subscription.url)) continue;
-
-    count++;
+    const recommendation = recommendationsByUrl.get(subscription.url);
+    if (recommendation) installed.push(recommendation);
   }
+  return installed;
+}
 
-  return count;
+function countInstalledRecommendations(installed) {
+  // A filter list that another installed one requires, e.g. EasyList for a
+  // language-only filter list, counts as part of it, like in the filter lists
+  // that combine them
+  const requiredIds = new Set(
+    installed.flatMap((recommendation) => recommendation.requires || [])
+  );
+  return installed.filter(({ id }) => !requiredIds.has(id)).length;
 }
 
 async function onNavigation(details) {
@@ -138,6 +145,10 @@ async function onNavigation(details) {
   // visiting related websites a couple of times
   if ((await addVisit(details.url, locale)) < 3) return;
 
+  // Which filter lists are hidden can change after start, e.g. once the
+  // default filter lists are added
+  initRecommendations();
+
   // Does recommended filter list exist for given language?
   const subscriptionUrl = recommendationByLocale.get(locale);
   if (!subscriptionUrl) return;
@@ -145,9 +156,17 @@ async function onNavigation(details) {
   // Is filter list already installed?
   if (await ewe.subscriptions.has(subscriptionUrl)) return;
 
+  // Is a hidden filter list for the language installed instead? E.g.
+  // "EasyList Polish" on an installation that is offered
+  // "EasyList Polish+EasyList"
+  const installed = await getInstalledRecommendations();
+  const isLanguageCovered = installed.some((recommendation) =>
+    recommendation.languages.includes(locale)
+  );
+  if (isLanguageCovered) return;
+
   // Are enough recommended filter lists already installed?
-  const installedCount = await getInstalledRecommendationsCount();
-  if (installedCount > 2) return;
+  if (countInstalledRecommendations(installed) > 2) return;
 
   // We need to know the name of the language in order to display
   // the notification properly
@@ -168,7 +187,7 @@ async function onNavigation(details) {
 
 function initRecommendations() {
   recommendationByLocale = new Map();
-  recommendationUrls = new Set();
+  recommendationsByUrl = new Map();
 
   for (const recommendation of ewe.subscriptions.getRecommendations()) {
     if (recommendation.type !== "ads") continue;
@@ -176,7 +195,11 @@ function initRecommendations() {
     const locales = recommendation.languages;
     if (!locales) continue;
 
-    recommendationUrls.add(recommendation.url);
+    // Hidden filter lists aren't recommended, but they still count when
+    // they're installed
+    recommendationsByUrl.set(recommendation.url, recommendation);
+    if (recommendation.hidden) continue;
+
     for (const locale of locales) {
       recommendationByLocale.set(locale, recommendation.url);
     }
@@ -194,8 +217,6 @@ exports.start = async () => {
 
   const platformInfo = await browser.runtime.getPlatformInfo();
   if (platformInfo.os === "android") return;
-
-  initRecommendations();
 
   browser.webNavigation.onCompleted.addListener(onNavigation);
 };

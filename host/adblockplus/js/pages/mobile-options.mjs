@@ -84,7 +84,10 @@ import "../../src/mobile-options/ui/mobile-options.css";
       })
       .then((recommendations) => {
         return recommendations
-          .filter((recommendation) => recommendation.type == "ads")
+          .filter(
+            (recommendation) =>
+              recommendation.type == "ads" && !recommendation.hidden
+          )
           .map((recommendation) => {
             return {
               title: recommendation.title,

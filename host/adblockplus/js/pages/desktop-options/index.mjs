@@ -421,14 +421,16 @@ function focusNextElement(container, currentElement) {
 }
 
 function addSubscription(subscription) {
-  const { disabled, recommended, url } = subscription;
+  const { disabled, hidden, recommended, url } = subscription;
   let collection = null;
   switch (recommended) {
     case "ads":
       if (disabled == false) collection = collections.langs;
 
-      const ioListBox = $("#languages-box");
-      ioListBox.items = ioListBox.items.concat(subscription);
+      if (!hidden) {
+        const ioListBox = $("#languages-box");
+        ioListBox.items = ioListBox.items.concat(subscription);
+      }
       break;
     case AI_SUMMARIES_SUBSCRIPTION_TYPE:
       if (isAiSummariesVisible(aiSummariesRolledOut, disabled === false)) {
@@ -554,9 +556,12 @@ async function loadResources() {
       const subscription = {
         disabled: true,
         downloadStatus: null,
+        hidden: recommendation.hidden,
         homepage: null,
+        id: recommendation.id,
         languages: recommendation.languages,
         recommended: recommendation.type,
+        requires: recommendation.requires,
         title: recommendation.title,
         url: recommendation.url
       };
@@ -978,14 +983,19 @@ function execActions(actions, element) {
 }
 
 function changeLanguageSubscription(url) {
+  // A language filter list that requires the current one, e.g. EasyList,
+  // keeps it instead of replacing it
+  const requiredIds = subscriptionsMap[url]?.requires || [];
   for (const key in subscriptionsMap) {
     const subscription = subscriptionsMap[key];
     const subscriptionType = subscription.recommended;
     if (subscriptionType == "ads" && subscription.disabled == false) {
-      browser.runtime.sendMessage({
-        type: "subscriptions.remove",
-        url: subscription.url
-      });
+      if (!requiredIds.includes(subscription.id)) {
+        browser.runtime.sendMessage({
+          type: "subscriptions.remove",
+          url: subscription.url
+        });
+      }
       browser.runtime.sendMessage({
         type: "subscriptions.add",
         url
@@ -1115,12 +1125,16 @@ function getListBoxItems(subscriptions) {
   };
 
   for (const subscription of subscriptions) {
-    const { recommended, url } = subscription;
+    const { hidden, recommended, url } = subscription;
     if (recommended === "allowing") continue;
 
     const key = recommended === "ads" ? recommended : "others";
     const label = getPrettyItemTitle(subscription, true);
     const selected = urls.has(url);
+
+    // Language filter lists of the other way of picking them are only shown
+    // to users who already added them
+    if (hidden && !selected) continue;
 
     // Like in the General tab, the "Hide AI search summaries" list is only
     // offered to users in the rollout, or to users who already added it

@@ -802,7 +802,11 @@ export async function removeLanguageFilterList(
   await waitForNotDisplayed(filterlist, { timeout: 3000 });
 }
 
-export async function changeLanguageFilterList(langNameBefore, langNameAfter) {
+export async function changeLanguageFilterList(
+  langNameBefore,
+  langNameAfter,
+  { isBeforeRequired = false } = {}
+) {
   const isOptionsGeneralTab = true;
   const flSelector = await checkLanguageFilterList(langNameBefore, {
     isAdded: true,
@@ -842,9 +846,10 @@ export async function changeLanguageFilterList(langNameBefore, langNameAfter) {
     `Language filterlist "${langNameBefore}" could not be changed to "${langNameAfter}"`
   );
 
-  // Check langNameBefore list has been removed
+  // Check langNameBefore list has been removed, unless langNameAfter requires
+  // it, which keeps it
   await checkLanguageFilterList(langNameBefore, {
-    isAdded: false,
+    isAdded: isBeforeRequired,
     isOptionsGeneralTab
   });
 }

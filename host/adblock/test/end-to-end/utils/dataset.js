@@ -21,7 +21,9 @@ const addTestIdAndCheckboxSelector = (el) => ({
   testId: `filters_${el.name}`,
   checkboxSelector: `[data-testid="filters_${el.name}"]`,
 });
-// In the order of the filter list index
+// The lists that combine a language list with EasyList, which installs from
+// before EasyList plus language-only lists are offered, in the order of the
+// filter list index
 export const languageFilterLists = [
   {
     // Liste AR+Liste FR+EasyList
@@ -150,8 +152,8 @@ export const languageFilterLists = [
   },
 ].map(addTestIdAndCheckboxSelector);
 
-// The language-only lists, without EasyList, in the order of the filter list
-// index. The language select shows them after the lists above.
+// The language-only lists that new installs are offered, in the order of the
+// filter list index
 export const languageOnlyFilterLists = [
   {
     // Liste AR

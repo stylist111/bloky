@@ -1,5 +1,12 @@
 # Unreleased
 
+- New installs are now offered language filter lists without EasyList (for
+  example "Deutsch") in the settings page and in language filter list
+  recommendations, to match the filter lists they get. Existing installs keep
+  being offered the ones that include EasyList (for example "Deutsch +
+  English"). On new installs, adding or turning back on a language filter list
+  that relies on EasyList also adds EasyList, or turns it back on, if needed,
+  and changing the language keeps EasyList.
 - New installs whose browser language has its own filter list now get EasyList
   and that filter list separately, instead of one filter list combining both.
   Existing installs keep their filter lists.

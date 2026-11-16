@@ -41,36 +41,12 @@ export function getBuiltinFilterLists(manifestVersion) {
     "EasyPrivacy (Block additional tracking)",
     "Fanboy's Social Blocking List (Block social media icons tracking)",
     "Free - Distraction Control (Basic distraction control)",
-    "Liste AR+Liste FR+EasyList (العربية + English)",
-    // Some non-ascii characters of the Indian list titles seem to vary on
-    // different environments. Simplifying the titles as a workaround
-    "IndianList+EasyList",
-    "Bulgarian list+EasyList (български + English)",
-    "Global Filters+EasyList (bosanski, ελληνικά, Filipino, Hrvatski, slovenščina, српски, ภาษาไทย + English)",
-    "EasyList Czech and Slovak+EasyList (čeština, slovenčina + English)",
-    "Dandelion Sprout's Nordic Filters+EasyList (norsk, dansk, íslenska, føroyskt, kalaallisut, svenska, suomi + English)",
-    "EasyList Germany+EasyList (Deutsch + English)",
+    // New installs get EasyList plus language-only lists, so the lists that
+    // combine a language list with EasyList are hidden
     "EasyList (English)",
-    "EasyList Spanish+EasyList (español + English)",
-    "Liste FR+EasyList (français + English)",
-    "EasyList Hebrew+EasyList (עברית + English)",
-    "Hufilter Basic+EasyList (magyar + English)",
-    "ABPindo+EasyList (Bahasa Indonesia, Melayu + English)",
-    "EasyList Italy+EasyList (italiano + English)",
-    "Japanese Filters+EasyList (日本語 + English)",
-    "KoreanList+EasyList (한국어 + English)",
-    "EasyList Lithuania+EasyList (lietuvių kalba + English)",
-    "Latvian List+EasyList (latviešu valoda + English)",
-    "EasyList Dutch+EasyList (Nederlands + English)",
-    "EasyList Polish+EasyList (polski + English)",
-    "EasyList Portuguese+EasyList (português + English)",
-    "ROList+EasyList (română + English)",
-    "RU, UA, UZ, KZ+EasyList (Русский, українська, o’zbek, Қазақ тілі + English)",
-    "Turkish Filters+EasyList (Türkçe + English)",
-    "ABPVN List+EasyList (Tiếng Việt + English)",
-    "EasyList China+EasyList (中文 + English)",
-    // Language-only lists, without EasyList bundled in
     "Liste AR (العربية)",
+    // Some non-ascii characters of the Indian list titles seem to vary on
+    // different environments. Simplifying the title as a workaround
     "IndianList",
     "Bulgarian list (български)",
     "Global Filters (bosanski, ελληνικά, Filipino, Hrvatski, slovenščina, српски, ภาษาไทย)",
