@@ -150,6 +150,136 @@ export const languageFilterLists = [
   },
 ].map(addTestIdAndCheckboxSelector);
 
+// The language-only lists, without EasyList, in the order of the filter list
+// index. The language select shows them after the lists above.
+export const languageOnlyFilterLists = [
+  {
+    // Liste AR
+    name: "3D60E303-1141-4775-B800-834177922876",
+    text: "العربية",
+  },
+  {
+    // IndianList
+    name: "9FAA2906-CD5C-4520-BDC4-4E098B7EA228",
+    text: "অসমীয়া, বাংলা (ভারত), ગુજરાતી (ભારત), भारतीय, ಕನ್ನಡ, മലയാളം, मराठी, नेपाली, ଓଡ଼ିଆ, ਪੰਜਾਬੀ (ਭਾਰਤ), සිංහල, தமிழ், తెలుగు",
+  },
+  {
+    // Bulgarian list
+    name: "1638B159-F64A-4307-84E7-16AB08ED409E",
+    text: "български",
+  },
+  {
+    // Global Filters
+    name: "02F537E7-0B47-4DBA-BFFA-AE4182E4C31C",
+    text: "bosanski, ελληνικά, Filipino, Hrvatski, slovenščina, српски, ภาษาไทย",
+  },
+  {
+    // EasyList Czech and Slovak
+    name: "2D8C4D88-34A0-4259-9098-30D28BA674BC",
+    text: "čeština, slovenčina",
+  },
+  {
+    // Dandelion Sprout's Nordic Filters
+    name: "6D489E8D-E61C-444C-BBC5-44741773ADC2",
+    text: "norsk, dansk, íslenska, føroyskt, kalaallisut, svenska, suomi",
+  },
+  {
+    // EasyList Germany
+    name: "4337FB2B-A95C-44D5-B78D-11AD40F7711B",
+    text: "Deutsch",
+  },
+  {
+    // EasyList Spanish
+    name: "C8C1AA76-15B4-4CA3-8A9C-AD38D6AFCAEC",
+    text: "español",
+  },
+  {
+    // Liste FR
+    name: "8D421590-1A68-4B68-BE50-04E17C09460E",
+    text: "français",
+  },
+  {
+    // EasyList Hebrew
+    name: "AE0D9320-665E-407D-B692-1A85AE481F34",
+    text: "עברית",
+  },
+  {
+    // Hufilter Basic
+    name: "EFA20F90-0490-46A4-B105-BD173F7950AA",
+    text: "magyar",
+  },
+  {
+    // ABPindo
+    name: "A4A32212-E6BD-45F6-AD0F-E0FD18E8537B",
+    text: "Bahasa Indonesia, Melayu",
+  },
+  {
+    // EasyList Italy
+    name: "2F0A4F0D-DF16-40D0-B0E0-5EB6791EC119",
+    text: "italiano",
+  },
+  {
+    // Japanese Filters
+    name: "7FCD16F0-6505-4A59-90CD-B49849481B0B",
+    text: "日本語",
+  },
+  {
+    // KoreanList
+    name: "BCE2062F-0D99-4861-A1F7-E3DFEA6DAB69",
+    text: "한국어",
+  },
+  {
+    // EasyList Lithuania
+    name: "E89B3C08-2DED-40EA-8EE1-339B90D7B451",
+    text: "lietuvių kalba",
+  },
+  {
+    // Latvian List
+    name: "51893C6C-F39E-43C5-A2EF-9545E388A2CE",
+    text: "latviešu valoda",
+  },
+  {
+    // EasyList Dutch
+    name: "CB94E27D-6CD1-4DB9-83D9-6B7F1A3555F6",
+    text: "Nederlands",
+  },
+  {
+    // EasyList Polish
+    name: "9F743FCD-801B-41D0-830F-5A4EA995216E",
+    text: "polski",
+  },
+  {
+    // EasyList Portuguese
+    name: "A41441EE-BF7C-4A48-9A43-42CCEA2B2A1D",
+    text: "português",
+  },
+  {
+    // ROList
+    name: "99166908-5FDA-4F9E-8C4C-70BB4DEEFC08",
+    text: "română",
+  },
+  {
+    // RU, UA, UZ, KZ
+    name: "879ECB9D-8935-4506-939E-5BBB7DD09402",
+    text: "Русский, українська, o’zbek, Қазақ тілі",
+  },
+  {
+    // Turkish Filters
+    name: "C5238877-8B59-4CC5-AE7F-F8714A5452D1",
+    text: "Türkçe",
+  },
+  {
+    // ABPVN List
+    name: "03648752-31EE-4FD0-85C1-20B07C5551C3",
+    text: "Tiếng Việt",
+  },
+  {
+    // EasyList China
+    name: "1D7F590C-B752-4BA0-9473-6A26DE1326B1",
+    text: "中文",
+  },
+].map(addTestIdAndCheckboxSelector);
+
 export const defaultFilterLists = [
   {
     name: "acceptable_ads",

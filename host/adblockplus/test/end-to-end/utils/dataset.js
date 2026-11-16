@@ -42,8 +42,8 @@ export function getBuiltinFilterLists(manifestVersion) {
     "Fanboy's Social Blocking List (Block social media icons tracking)",
     "Free - Distraction Control (Basic distraction control)",
     "Liste AR+Liste FR+EasyList (العربية + English)",
-    // Some non-ascii characters of the Indian list title seem to vary on
-    // different environments. Simplifying the title as a workaround
+    // Some non-ascii characters of the Indian list titles seem to vary on
+    // different environments. Simplifying the titles as a workaround
     "IndianList+EasyList",
     "Bulgarian list+EasyList (български + English)",
     "Global Filters+EasyList (bosanski, ελληνικά, Filipino, Hrvatski, slovenščina, српски, ภาษาไทย + English)",
@@ -68,7 +68,33 @@ export function getBuiltinFilterLists(manifestVersion) {
     "RU, UA, UZ, KZ+EasyList (Русский, українська, o’zbek, Қазақ тілі + English)",
     "Turkish Filters+EasyList (Türkçe + English)",
     "ABPVN List+EasyList (Tiếng Việt + English)",
-    "EasyList China+EasyList (中文 + English)"
+    "EasyList China+EasyList (中文 + English)",
+    // Language-only lists, without EasyList bundled in
+    "Liste AR (العربية)",
+    "IndianList",
+    "Bulgarian list (български)",
+    "Global Filters (bosanski, ελληνικά, Filipino, Hrvatski, slovenščina, српски, ภาษาไทย)",
+    "EasyList Czech and Slovak (čeština, slovenčina)",
+    "Dandelion Sprout's Nordic Filters (norsk, dansk, íslenska, føroyskt, kalaallisut, svenska, suomi)",
+    "EasyList Germany (Deutsch)",
+    "EasyList Spanish (español)",
+    "Liste FR (français)",
+    "EasyList Hebrew (עברית)",
+    "Hufilter Basic (magyar)",
+    "ABPindo (Bahasa Indonesia, Melayu)",
+    "EasyList Italy (italiano)",
+    "Japanese Filters (日本語)",
+    "KoreanList (한국어)",
+    "EasyList Lithuania (lietuvių kalba)",
+    "Latvian List (latviešu valoda)",
+    "EasyList Dutch (Nederlands)",
+    "EasyList Polish (polski)",
+    "EasyList Portuguese (português)",
+    "ROList (română)",
+    "RU, UA, UZ, KZ (Русский, українська, o’zbek, Қазақ тілі)",
+    "Turkish Filters (Türkçe)",
+    "ABPVN List (Tiếng Việt)",
+    "EasyList China (中文)"
   ];
 }
 

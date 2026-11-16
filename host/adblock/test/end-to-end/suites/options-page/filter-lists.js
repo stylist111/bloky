@@ -40,6 +40,7 @@ import {
 import {
   defaultFilterLists,
   languageFilterLists,
+  languageOnlyFilterLists,
   aiSummariesFilterList,
 } from "../../utils/dataset.js";
 
@@ -75,7 +76,10 @@ export default () => {
     }
 
     expect(actualLanguageLists).toEqual(
-      languageFilterLists.map(({ name, text }) => ({ name, text })),
+      [...languageFilterLists, ...languageOnlyFilterLists].map(({ name, text }) => ({
+        name,
+        text,
+      })),
     );
   });
 

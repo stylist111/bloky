@@ -102,6 +102,11 @@ export default () => {
       } else if (text.startsWith("IndianList+EasyList")) {
         // See getBuiltinFilterLists()
         text = "IndianList+EasyList";
+      } else if (text.startsWith("IndianList (")) {
+        // Same as above, for the language-only Indian list. Its title has the
+        // same non-ASCII language names, which vary across E2E environments,
+        // so only the list name is compared. See getBuiltinFilterLists()
+        text = "IndianList";
       }
 
       actualFilterLists.push(text);
