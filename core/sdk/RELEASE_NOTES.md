@@ -1,5 +1,19 @@
 # Unreleased
 
+- Added a value for the language-only filter lists to the
+  `filter_lists_ledger` client attribute, as
+  `<hash>:requested_<n>:applied_<m>`, where the hash is that of
+  `language_filter_lists`. It counts the enabled language-only filter lists,
+  and on Manifest V3 the ones among them whose ruleset the browser reports as
+  enabled. On Manifest V2, `:applied_<m>` is left out. Combined "+EasyList"
+  filter lists aren't counted, and are still reported as EasyList.
+- Added the `language_only_filter_lists` client attribute to the CDP and
+  telemetry pings. It reports why the installation first got default filter
+  lists picked as EasyList plus language-only filter lists, instead of
+  combined "+EasyList" filter lists, as a subscription ledger reason such as
+  `default`. It's `undefined` for installations whose default filter lists
+  were picked before that.
+
 ## Breaking Changes
 
 - `subscriptions.addDefaults()` no longer picks filter lists that combine

@@ -17,15 +17,21 @@
 
 import browser from "../browser.js";
 import {truncateTimestampToDayStart} from "#adblockpluscore/lib/time.js";
+import {recommendations} from "#adblockpluscore/lib/recommendations.js";
 import {sha256Prefix} from "../../all/hashing.js";
 import {getAllFacts} from "../remote-config/storage.js";
 import {TRACKED_URLS, toTrackedFilterListUrl}
   from "../remote-config/filter-list-urls.js";
+import {Prefs} from "../prefs.js";
 import sentry from "../sentry.js";
 import {STATES, getEntries as getLedgerEntries}
   from "../subscription-ledger.js";
 import {sumRuleCounts, getEnabledRulesetIds}
   from "../subscriptions-utils.js";
+
+// Hashed in place of a URL for the ledger value that sums up the language
+// filter lists.
+const LANGUAGE_FILTER_LISTS = "language_filter_lists";
 
 /**
  * Rounds a value to a single significant figure.
@@ -64,11 +70,58 @@ function pickLedgerEntry(current, candidate) {
 }
 
 /**
+ * Returns the URLs that this installation subscribes to the bundled
+ * language filter lists with. Those are the ads filter lists that require
+ * other filter lists.
+ *
+ * @returns {Set<string>}
+ */
+function getLanguageFilterListUrls() {
+  const isMV3 = !!browser.declarativeNetRequest;
+  const urls = new Set();
+  for (const recommendation of recommendations()) {
+    if (recommendation.type == "ads" &&
+        recommendation.requires && recommendation.requires.length > 0) {
+      urls.add(isMV3 ? recommendation.url : recommendation.mv2URL);
+    }
+  }
+  return urls;
+}
+
+/**
+ * Builds the ledger value that sums up the language filter lists, as
+ * `<hash>:requested_<n>:applied_<m>`. `requested_<n>` counts the enabled
+ * language filter lists, and `applied_<m>` the ones among them whose ruleset
+ * the browser reports as enabled. Manifest V2 has no rulesets, so
+ * `:applied_<m>` is left out there.
+ *
+ * @param {Object} entries - The ledger entries, keyed by URL
+ * @returns {Promise<string>}
+ */
+async function buildLanguageFilterListsValue(entries) {
+  const languageUrls = getLanguageFilterListUrls();
+  let requested = 0;
+  let applied = 0;
+  for (const [url, entry] of Object.entries(entries)) {
+    if (entry.state == STATES.ENABLED && languageUrls.has(url)) {
+      requested++;
+      if (entry.rulesetEnabled) {
+        applied++;
+      }
+    }
+  }
+  const hash = await sha256Prefix(LANGUAGE_FILTER_LISTS);
+  const value = `${hash}:requested_${requested}`;
+  return browser.declarativeNetRequest ? `${value}:applied_${applied}` : value;
+}
+
+/**
  * Builds the subscription ledger values of the filter lists included in
  * telemetry, as `<hash>:<state>:<reason>`, or `<hash>:absent` for the ones
  * that have no ledger entry. When the ledger says whether the browser has
  * enabled a filter list's bundled ruleset, `:ruleset_enabled` or
- * `:ruleset_disabled` is appended to its value.
+ * `:ruleset_disabled` is appended to its value. One more value sums up the
+ * language filter lists (see `buildLanguageFilterListsValue()`).
  *
  * @returns {Promise<string[]|undefined>} The sorted values, or undefined if
  *   the ledger couldn't be read.
@@ -105,6 +158,7 @@ async function buildFilterListsLedger() {
     }
     return value;
   }));
+  values.push(await buildLanguageFilterListsValue(entries));
   return values.sort();
 }
 
@@ -160,6 +214,10 @@ export async function buildClientAttributes() {
   if (filterListsLedger) {
     clientAttributes.push({key: "filter_lists_ledger", values: filterListsLedger});
   }
+  clientAttributes.push({
+    key: "language_only_filter_lists",
+    value: Prefs.language_only_filter_lists || "undefined"
+  });
   if (facts.customFiltersCount != null) {
     clientAttributes.push({
       key: "custom_filters_count",

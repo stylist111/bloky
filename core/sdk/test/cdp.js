@@ -28,6 +28,7 @@ import {isChromiumBased, isFirefox, Page, setMinTimeout, executeScript, isMV3,
         waitForAssertion, clearRequestLogs, getRequestLogs, setEndpointResponse,
         clearEndpointResponse, waitForSubscriptionToBeSynchronized} from "./utils.js";
 import {base64ToArrayBuffer} from "#adblockpluscore/lib/rsa.js";
+import {sha256Prefix} from "../src/all/hashing.js";
 import {limitPromiseDuration} from "./polling.js";
 import {subAcceptableAdsLive} from "./fixtures/subscriptions.js";
 import {cohortsConfig, defaultFacts} from "./fixtures/cohorts.js";
@@ -1125,10 +1126,54 @@ describe("CDP", function() {
       const ledgerValue = new RegExp(
         `^[0-9a-f]{12}:(absent|(enabled|disabled|removed):[a-z_]+${rulesetState})$`
       );
+      const languageHash = await sha256Prefix("language_filter_lists");
+      const languageApplied = isMV3() ? ":applied_\\d+" : "";
+      const languageValue =
+        new RegExp(`^${languageHash}:requested_\\d+${languageApplied}$`);
       expect(filterListsLedger).toBeDefined();
       expect(filterListsLedger.values.length).toBeGreaterThan(0);
+      const isLanguageValue = value => value.startsWith(`${languageHash}:`);
+      expect(filterListsLedger.values.filter(isLanguageValue))
+        .toEqual([expect.stringMatching(languageValue)]);
       for (const value of filterListsLedger.values) {
-        expect(value).toMatch(ledgerValue);
+        if (!isLanguageValue(value)) {
+          expect(value).toMatch(ledgerValue);
+        }
+      }
+    });
+
+    describe("language_only_filter_lists", function() {
+      let originalMarker;
+
+      beforeEach(async function() {
+        originalMarker =
+          await EWE.testing._getPrefs("language_only_filter_lists");
+      });
+
+      afterEach(async function() {
+        await EWE.testing._setPrefs(
+          "language_only_filter_lists", originalMarker
+        );
+      });
+
+      for (const [marker, value] of [["recovery", "recovery"],
+                                     [null, "undefined"]]) {
+        it(`sends "${value}" when the marker is ${marker}`, async function() {
+          await EWE.testing._setPrefs("language_only_filter_lists", marker);
+          await new Page(`${CROSS_DOMAIN_URL}/image.html`).loaded;
+          await startMetricsUploaderWithTestArgs();
+
+          let payload;
+          await waitForAssertion(async() => {
+            let requestLogs = await getRequestLogs(CDP_PHASE_3_ARGS.pingUrl);
+            expect(requestLogs).toHaveLength(1);
+            payload = requestLogs[0].body.payload;
+          }, LOGS_WAIT_INTERVAL_MS);
+
+          expect(payload.client_attributes).toContainEqual(
+            {key: "language_only_filter_lists", value}
+          );
+        });
       }
     });
 
