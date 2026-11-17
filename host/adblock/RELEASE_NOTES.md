@@ -1,5 +1,7 @@
 # Unreleased
 
+# 6.54.0 - 2026-11-17
+
 - New installs are now offered language filter lists without EasyList (for
   example "Deutsch") in the Filter lists tab, to match the filter lists they
   get. Existing installs keep being offered the ones that include EasyList

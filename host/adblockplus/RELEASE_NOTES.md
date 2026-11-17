@@ -1,5 +1,7 @@
 # Unreleased
 
+# 4.52.0 - 2026-11-17
+
 - On installs that get EasyList and language filter lists separately, the
   settings page now shows a notice while EasyList is turned off, with a button
   that turns it back on.
