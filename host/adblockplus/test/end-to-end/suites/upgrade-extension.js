@@ -37,6 +37,7 @@ import {
   initOptionsAdvancedTab,
   initOptionsGeneralTab,
   changeLanguageFilterList,
+  removeLanguageFilterList,
   addCustomFilters,
   getCustomFilters,
   clickOnCustomFilterToggleAndCheck,
@@ -106,9 +107,12 @@ export default () => {
     }
     await clickAAAndCheck({ enable: false });
     const defaultLangName = "English";
-    const changedLangName1 = "Deutsch + English";
-    const changedLangName2 = "italiano + English";
-    await changeLanguageFilterList(defaultLangName, changedLangName1);
+    const changedLangName1 = "Deutsch";
+    const changedLangName2 = "italiano";
+    // Deutsch requires EasyList, so English stays after the change
+    await changeLanguageFilterList(defaultLangName, changedLangName1, {
+      isBeforeRequired: true
+    });
 
     // turn off the counter on the extension icon
     await clickAdsCounterAndCheck({ enable: false });
@@ -163,8 +167,13 @@ export default () => {
     // check if AA is still disabled and can be enabled
     await clickAAAndCheck({ enable: true });
 
-    // check if language filter list can be changed again
-    await changeLanguageFilterList(changedLangName1, changedLangName2);
+    // check if language filter list is still there and can be changed again.
+    // There's no "change" button while more than one language is listed, so
+    // Deutsch is removed first
+    await removeLanguageFilterList(changedLangName1);
+    await changeLanguageFilterList(defaultLangName, changedLangName2, {
+      isBeforeRequired: true
+    });
 
     // check if the counter on the extension icon is still off and turn it on
     await clickAdsCounterAndCheck({ enable: true });
