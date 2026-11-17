@@ -7,6 +7,10 @@
       "Bash(npx mocha:*)",
       "Bash(npx prettier:*)",
       "Bash(git ls-tree:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git stash:*)",
+      "Bash(git switch -c:*)",
       "WebFetch(domain:gitlab.com)",
       "WebFetch(domain:eyeo.atlassian.net)",
       "mcp__claude_ai_Atlassian__getConfluencePage",
@@ -16,8 +20,19 @@
     "ask": [
       "Bash(npm install:*)",
       "Bash(npm ci:*)",
+      "Bash(npm i:*)",
+      "Bash(npm update:*)",
+      "Bash(npm uninstall:*)",
+      "Edit(**/package.json)",
+      "Edit(**/package-lock.json)",
+      "Bash(rm *)",
       "Bash(git reset:*)",
-      "Bash(git clean:*)"
+      "Bash(git clean:*)",
+      "Bash(git push:*)",
+      "Bash(git restore:*)",
+      "Bash(git checkout *)",
+      "Bash(git stash drop:*)",
+      "Bash(git stash clear:*)"
     ]
   },
   "hooks": {

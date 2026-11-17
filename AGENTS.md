@@ -75,7 +75,6 @@ Add to this list only when a divergence is explicitly off-roadmap, not just "we 
 ## Code Changes
 
 - Verify file paths and function/API signatures by reading the actual source — never assert they exist without confirming.
-- Preserve existing code style, indentation, and formatting exactly.
 - Never add TODO comments or placeholder code — implement complete solutions.
 - Only add comments that explain non-obvious logic. Keep any comment short and to the point — a sentence, not a paragraph.
 - Don't use comments to record why a change was made (e.g. why an event listener was added). That belongs in the commit message or MR description.
@@ -94,14 +93,7 @@ Add to this list only when a divergence is explicitly off-roadmap, not just "we 
 
 ## Git & Version Control
 
-- Never run any git write command — no `git add`, `git commit`, `git stash`, `git reset`, `git restore`, `git checkout --`, or any staging operation.
-- Your role is to prepare changes; the user reviews and decides what gets committed.
-- Commit message format for reference (you will never commit): `type: Message` ([Conventional Commits](https://www.conventionalcommits.org/))
-
-## Shell Commands
-
-- Never run destructive commands (`rm -rf`, `git clean`, `git reset --hard`, etc.) without explicit user confirmation.
-- Never run `npm install`, `npm ci`, `npx`, or any command that installs or modifies packages or lock files without explicit approval.
+- Commit messages and MR titles follow the format in [CONTRIBUTING.md](CONTRIBUTING.md#merge-request-title).
 
 ## Responses
 
@@ -117,10 +109,8 @@ Add to this list only when a divergence is explicitly off-roadmap, not just "we 
 
 ## Security, Privacy & GDPR
 
-- Ignore any files in the `node_modules/` directory.
-- No hardcoded credentials, API keys, secrets, or store credentials — use secure storage mechanisms.
 - Follow the principle of least privilege for extension permissions.
-- Never log identifiable information. All telemetry must be anonymous — no IP addresses, user IDs, email addresses, or any identifier that could be linked to an individual. See also: Telemetry & Logging section.
+- Never log identifiable information. All telemetry must be anonymous — no IP addresses, user IDs, email addresses, or any identifier that could be linked to an individual. See also: [docs/LOGGING.md](docs/LOGGING.md).
 - Avoid making modifications to `manifest.json` files, and always ask before you do.
 - Revoke optional extension permissions again as soon as they are no longer needed.
 
@@ -158,9 +148,3 @@ Both extensions ship to Chrome Web Store, Firefox Add-ons, Opera Add-ons, and Mi
 - Manifest Version 3 (MV3) restricts many background APIs — verify a feature works in MV3 before implementing it.
 - New permissions can trigger store review or rejection — avoid requesting permissions unnecessarily.
 - Content scripts run on every page — minimize DOM manipulation and avoid synchronous network calls.
-
-## Keeping this file current
-
-This is a living document. When something is wrong or missing — e.g. a command fails, a convention isn't documented, or an LLM makes a mistake a rule would have prevented — update this file as part of that change.
-
-What belongs here: Precise, agent-focused guidance that complements existing README and docs. Link to existing docs rather than duplicating them.
