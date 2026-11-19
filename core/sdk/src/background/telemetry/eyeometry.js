@@ -21,9 +21,12 @@ import {default as experiments} from "../experiments.js";
 import {default as cohorts} from "../cohorts/index.js";
 import {premiumStatusCallback} from "../cdp/callbacks.js";
 import * as info from "../info.js";
+import initializer from "../initializer.js";
 import {hasAcceptableAdsEnabled} from "../subscriptions.js";
 
 export async function getExtensionMetadata() {
+  await initializer.start();
+
   let platform;
   let platformVersion;
 
