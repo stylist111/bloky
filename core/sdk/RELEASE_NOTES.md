@@ -1,5 +1,10 @@
 # Unreleased
 
+- Fixed `:-abp-contains()` skipping elements nested inside an element that
+  didn't match. Filters using an anchored regular expression, such as
+  `div:-abp-contains(/^Ad$/)`, now also match nested elements whose text
+  matches, including when used inside `:-abp-has()`. As before, only the
+  outermost matching element is hidden.
 - Added the `hidden` property to the subscriptions returned by
   `subscriptions.getRecommendations()`. It's true for the filter lists that
   shouldn't be offered to users: language-only filter lists until

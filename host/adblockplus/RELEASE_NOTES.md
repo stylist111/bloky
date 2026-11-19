@@ -1,5 +1,9 @@
 # Unreleased
 
+- Fixed element hiding filters using `:-abp-contains()` with a regular
+  expression that depends on the text around a match, such as `^` and `$`
+  anchors, not hiding elements nested inside non-matching elements.
+
 # 4.52.0 - 2026-11-17
 
 - On installs that get EasyList and language filter lists separately, the

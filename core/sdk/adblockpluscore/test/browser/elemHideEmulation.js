@@ -887,6 +887,118 @@ describe("Element hiding emulation", function() {
       "#parent div:-abp-contains(Ad*)", expectations);
   });
 
+  it("Pseudo-class: contains selector: anchored regexp matches element nested in non-matching element", function() {
+    let expectations = {
+      parent: true,
+      middle: true,
+      inside: true,
+      sibling: true,
+      sibling2: true,
+      toHide: false
+    };
+    return runTestPseudoClassContains(
+      "div:-abp-contains(/^to hide/)", expectations);
+  });
+
+  it("Pseudo-class: contains selector: anchored regexp inside has selector matches nested element", function() {
+    let expectations = {
+      parent: false,
+      middle: true,
+      inside: true,
+      sibling: true,
+      sibling2: true,
+      toHide: true
+    };
+    return runTestPseudoClassContains(
+      "#parent:-abp-has(div:-abp-contains(/^to hide/))", expectations);
+  });
+
+  it("Pseudo-class: contains selector: text skips elements nested in non-matching elements", async function() {
+    let outer = createElement(null, "div", "outer", "Nothing");
+    let inner = createElement(outer, "div", "inner", "to see");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(Hello)"])) {
+      expectProcessed(outer, "outer");
+      expectNotProcessed(inner, "inner");
+    }
+  });
+
+  for (let argument of ["$9.99", "^_^", "/\\$9/", "/\\^_\\^/", "/\\\\b/"]) {
+    it(`Pseudo-class: contains selector: ${argument} skips elements nested in non-matching elements`, async function() {
+      let outer = createElement(null, "div", "outer", "Nothing");
+      let inner = createElement(outer, "div", "inner", "to see");
+
+      if (await applyElemHideEmulation([`div:-abp-contains(${argument})`])) {
+        expectProcessed(outer, "outer");
+        expectNotProcessed(inner, "inner");
+      }
+    });
+  }
+
+  it("Pseudo-class: contains selector: anchored regexp matches element added inside non-matching element", async function() {
+    let outer = createElement(null, "div", "outer", "Buy");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(/^Ad$/)"])) {
+      expectVisible(outer, "outer");
+
+      let inner = createElement(outer, "div", "inner", "Ad");
+      await timeout(REFRESH_INTERVAL);
+
+      expectVisible(outer, "outer");
+      expectHidden(inner, "inner");
+    }
+  });
+
+  for (let {regexp, before, text, after} of [
+    {regexp: "/^Ad/", before: "Buy", text: "Ad", after: ""},
+    {regexp: "/Ad$/", before: "", text: "Ad", after: "Buy"},
+    {regexp: "/\\bAd\\b/", before: "Buy", text: "Ad", after: ""},
+    {regexp: "/\\B-/", before: "x", text: "-", after: ""},
+    {regexp: "/Ad(?!s)/", before: "", text: "Ad", after: "s"},
+    {regexp: "/(?<!Buy)Ad/", before: "Buy", text: "Ad", after: ""}
+  ]) {
+    it(`Pseudo-class: contains selector: regexp ${regexp} matches element nested in non-matching element`, async function() {
+      let outer = createElement(null, "div", "outer");
+      outer.append(before);
+      let inner = createElement(outer, "div", "inner", text);
+      outer.append(after);
+
+      if (await applyElemHideEmulation([`div:-abp-contains(${regexp})`])) {
+        expectVisible(outer, "outer");
+        expectHidden(inner, "inner");
+      }
+    });
+  }
+
+  it("Pseudo-class: contains selector: elements nested in elements unrelated to DOM mutations are skipped", async function() {
+    let unrelated = createElement(null, "div", "unrelated");
+    let nested = createElement(unrelated, "div", "nested");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(/^Hello$/)"])) {
+      let nodePrototype = testDocument.defaultView.Node.prototype;
+      let originalContains = nodePrototype.contains;
+      let checkedElements = new Set();
+      nodePrototype.contains = function(other) {
+        checkedElements.add(this);
+        return originalContains.call(this, other);
+      };
+
+      let added;
+      try {
+        added = createElement(null, "div", "added");
+        await timeout(REFRESH_INTERVAL);
+      }
+      finally {
+        nodePrototype.contains = originalContains;
+      }
+
+      expectProcessed(added, "added");
+      assert.isFalse(checkedElements.has(nested),
+                     "The element with ID 'nested' should not have been " +
+                     "checked against the mutation targets");
+    }
+  });
+
   it("Pseudo-class: contains selector: elements may be unhidden if something changes", async function() {
     let element = createElement();
     element.innerText = "Sponsored";

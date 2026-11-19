@@ -453,6 +453,15 @@ class ContainsSelector {
     this.dependsOnCharacterData = true;
 
     this._regexp = makeRegExpParameter(textContent);
+    // A match in an element's text is also a match in its ancestors' text,
+    // unless the regexp depends on the text around the match (anchors, word
+    // boundaries or lookarounds). Otherwise, nested elements can only match
+    // if their ancestor does. Escaped characters other than \b and \B are
+    // literals, so they're removed before checking.
+    this._nestedMatchImpliesAncestorMatch = !this._regexp ||
+      !/[\^$]|\\[bB]|\(\?<?[=!]/.test(
+        this._regexp.source.replace(/\\[^bB]/g, "")
+      );
   }
 
   *getSelectors(prefix, subtree, targets) {
@@ -478,10 +487,11 @@ class ContainsSelector {
           continue;
         }
 
-        lastRoot = element;
-
+        // Elements nested in an element unrelated to the targets are
+        // unrelated too.
         if (targets && !targets.some(target => element.contains(target) ||
                                                target.contains(element))) {
+          lastRoot = element;
           yield null;
           continue;
         }
@@ -491,9 +501,13 @@ class ContainsSelector {
         }
 
         if (this._regexp && this._regexp.test(element.textContent)) {
+          lastRoot = element;
           yield element;
         }
         else {
+          if (this._nestedMatchImpliesAncestorMatch) {
+            lastRoot = element;
+          }
           yield null;
         }
       }
