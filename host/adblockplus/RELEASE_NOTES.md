@@ -1,5 +1,9 @@
 # Unreleased
 
+- When the extension is installed by an administrator, for example on managed
+  work or school devices, the first run page now opens only the first time for
+  each browser account, instead of after every reinstall. This doesn't apply to
+  Firefox.
 - Fixed element hiding filters using `:-abp-contains()` with a regular
   expression that depends on the text around a match, such as `^` and `$`
   anchors, not hiding elements nested inside non-matching elements.

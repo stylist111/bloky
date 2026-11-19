@@ -20,6 +20,11 @@
 
 import { Prefs } from "prefs";
 import * as info from "info";
+import {
+  isAdminInstall,
+  markAdminInstallPageShown,
+  shouldOpenAdminInstallPage,
+} from "@eyeo-fragments/managed-installation";
 import { TELEMETRY } from "../../telemetry/background";
 
 /**
@@ -39,29 +44,32 @@ const pagePath = {
  *
  * @param {string} path The relative path to the page to open
  * @param {object} [queryParams] Optional query params to attach
+ * @returns {Promise} resolves once the tab was created
  */
 function openPage(path, queryParams) {
   let url = `${pageDomain}${path}`;
   if (queryParams) {
     url = `${url}?${new URLSearchParams(queryParams).toString()}`;
   }
-  browser.tabs.create({ url });
+  return browser.tabs.create({ url });
 }
 
 /**
  * Opens the '/installed' page in a new tab.
+ *
+ * @returns {Promise} resolves once the tab was created
  */
 async function openInstalledPage() {
   // Prefs is already loaded by the caller (start -> onInstalled listener)
   const isOptedOut = Prefs.get("data_collection_opt_out");
 
   if (isOptedOut) {
-    openPage(pagePath.installed);
+    await openPage(pagePath.installed);
     return;
   }
 
   const userID = await TELEMETRY.untilLoaded();
-  openPage(pagePath.installed, {
+  await openPage(pagePath.installed, {
     u: userID,
     lg: browser.i18n.getUILanguage(),
     an: info.addonName,
@@ -79,8 +87,24 @@ async function openInstalledPage() {
 function start() {
   browser.runtime.onInstalled.addListener(async (details) => {
     await Prefs.untilLoaded;
-    if (details.reason === "install" && !Prefs.suppress_first_run_page) {
-      openInstalledPage();
+    if (details.reason !== "install" || Prefs.suppress_first_run_page) {
+      return;
+    }
+
+    // Administrators install the extension on behalf of their users, so on
+    // managed installations we open the '/installed' page only the first time
+    // for each browser account. We don't support managed installations on
+    // Firefox, and it syncs too late for the flag to arrive in time.
+    const adminInstall = info.platform !== "gecko" && (await isAdminInstall());
+    if (adminInstall && !(await shouldOpenAdminInstallPage())) {
+      return;
+    }
+
+    const opened = openInstalledPage();
+    if (adminInstall) {
+      // Only remember the page as shown once it was opened
+      await opened;
+      await markAdminInstallPageShown();
     }
   });
 }
