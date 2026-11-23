@@ -70,6 +70,7 @@
   `default_locale` isn't English, **`addDefaults()` throws "No default
   language subscription"** for every UI language. Bundle the language lists
   next to EasyList to avoid both.
+- Updated snippets to 2.19.0
 
 # 5.0.0 - 2026-11-13
 

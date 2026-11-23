@@ -1,5 +1,7 @@
 # Unreleased
 
+- Updated snippets to 2.19.0
+
 - Admin policies that add a language filter list that needs EasyList no
   longer remove EasyList, or other filter lists that it needs.
 - On installs that get EasyList and language filter lists separately, admin

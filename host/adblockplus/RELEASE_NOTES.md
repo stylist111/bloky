@@ -1,5 +1,7 @@
 # Unreleased
 
+- Updated snippets to 2.19.0
+
 - On installs that get EasyList and language filter lists separately, admin
   policies that add a language filter list that includes EasyList now add
   EasyList and the language filter list on their own instead. Such policies
