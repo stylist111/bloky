@@ -436,6 +436,22 @@ describe("EWE.subscriptions", function() {
     it("returns the hidden lists too", function() {
       expect(subscriptions.getRecommendations()).toHaveLength(6);
     });
+
+    it("returns the lists that a list includes", function() {
+      const combined = subscriptions.getRecommendations()
+        .find(({id}) => id == subEasylistPlusGermanyLive.id);
+
+      expect(combined.includes).toEqual(subEasylistPlusGermanyLive.includes);
+    });
+
+    it("returns the lists that a list includes on Manifest V2", function() {
+      delete env.browser.declarativeNetRequest;
+
+      const combined = subscriptions.getRecommendations()
+        .find(({id}) => id == subEasylistPlusGermanyLive.id);
+
+      expect(combined.includes).toEqual(subEasylistPlusGermanyLive.includes);
+    });
   });
 
   describe("add() with the subscriptions it requires", function() {

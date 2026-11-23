@@ -22,6 +22,7 @@ import * as premium from "../../src/premium/background/index.ts";
 import { startOptionLinkListener } from "../../src/options/background";
 import { info } from "../../src/info/background";
 import { port } from "~/core/messaging/background";
+import { getPolicySubscriptionUrls } from "~/core/subscriptions/shared";
 import { revalidateAllowlistingStates } from "./allowlisting.js";
 import { initDisabledFilterCounters } from "./filterConfiguration.js";
 import { initNotifications } from "./notificationHelper.js";
@@ -137,7 +138,8 @@ async function addAdditionalSubscriptions() {
     return;
   }
 
-  for (const url of urls) {
+  const recommendations = ewe.subscriptions.getRecommendations();
+  for (const url of getPolicySubscriptionUrls(urls, recommendations)) {
     if (typeof url !== "string") {
       logger.error(`Invalid additional subscription URL: ${url}`);
       continue;

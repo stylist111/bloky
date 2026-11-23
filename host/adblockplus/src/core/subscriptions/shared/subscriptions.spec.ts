@@ -19,6 +19,7 @@ import {
   AI_SUMMARIES_FLAG,
   AI_SUMMARIES_SUBSCRIPTION_TYPE,
   compareByNewFreeType,
+  getPolicySubscriptionUrls,
   isAiSummariesRolledOut,
   isAiSummariesVisible,
   isNewFreeType,
@@ -131,6 +132,41 @@ describe("core/subscriptions/shared", () => {
 
     it("keeps showing the option to users who turned the list on", () => {
       expect(isAiSummariesVisible(false, true)).toBe(true);
+    });
+  });
+
+  describe("getPolicySubscriptionUrls", () => {
+    const easylist = { id: "easylist", url: "https://example.com/easylist" };
+    const german = { id: "german", url: "https://example.com/german" };
+    const combined = {
+      id: "combined",
+      url: "https://example.com/german+easylist",
+      mv2URL: "https://example.com/mv2/german+easylist",
+      includes: [easylist.id, german.id]
+    };
+    const other = "https://example.com/other";
+
+    it("replaces a hidden combined filter list with the lists it combines", () => {
+      const recommendations = [easylist, german, { ...combined, hidden: true }];
+
+      expect(
+        getPolicySubscriptionUrls([combined.url, other], recommendations)
+      ).toEqual([easylist.url, german.url, other]);
+      expect(
+        getPolicySubscriptionUrls([combined.mv2URL], recommendations)
+      ).toEqual([easylist.url, german.url]);
+    });
+
+    it("keeps a combined filter list that isn't hidden", () => {
+      const recommendations = [
+        easylist,
+        german,
+        { ...combined, hidden: false }
+      ];
+
+      expect(
+        getPolicySubscriptionUrls([combined.url], recommendations)
+      ).toEqual([combined.url]);
     });
   });
 });

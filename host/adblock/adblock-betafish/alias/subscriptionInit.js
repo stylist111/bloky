@@ -135,10 +135,14 @@ function removeSubscriptions() {
     if ("managed" in browser.storage) {
       browser.storage.managed.get(null).then(
         async (items) => {
+          const keptUrls = getUrlsKeptByPolicy();
           for (let key in items) {
             if (key === "remove_subscriptions" && Array.isArray(items[key]) && items[key].length) {
               for (let inx = 0; inx < items[key].length; inx++) {
-                if (await ewe.subscriptions.has(items[key][inx])) {
+                if (
+                  !keptUrls.has(items[key][inx]) &&
+                  (await ewe.subscriptions.has(items[key][inx]))
+                ) {
                   await ewe.subscriptions.remove(items[key][inx], {
                     reason: ewe.subscriptions.REASONS.ADMIN_POLICY,
                   });
@@ -161,6 +165,68 @@ function removeSubscriptions() {
   });
 }
 
+/**
+ * Returns the URLs of the filter lists that an admin policy adds. On
+ * installations that use language-only filter lists, the filter lists that
+ * combine a language one with EasyList are hidden, and stand for the lists
+ * they combine.
+ *
+ * Only needed until the combined filter lists are removed.
+ * See: https://eyeo.atlassian.net/browse/LOVEAB-78
+ *
+ * @param {string[]} urls - Filter list URLs from the admin policy
+ * @param {object[]} recommendations - All recommended filter lists, including
+ *   the hidden ones
+ * @returns {string[]} The URLs, with each hidden combined filter list
+ *   replaced by the URLs of the lists it combines
+ */
+function getPolicySubscriptionUrls(urls, recommendations) {
+  return urls.flatMap((url) => {
+    const combined = recommendations.find(
+      (recommendation) =>
+        recommendation.hidden &&
+        recommendation.includes?.length &&
+        (recommendation.url === url || recommendation.mv2URL === url),
+    );
+    if (!combined) {
+      return [url];
+    }
+
+    return recommendations
+      .filter(({ id }) => combined.includes.includes(id))
+      .map((recommendation) => recommendation.url);
+  });
+}
+
+/**
+ * Returns the URLs of the ads filter lists (EasyList and language filter
+ * lists) that the admin policy adds, and of the lists those require, e.g.
+ * EasyList. The policy doesn't remove these.
+ *
+ * @returns {Set<string>} The URLs, for both manifest versions
+ */
+function getUrlsKeptByPolicy() {
+  const urls = Prefs.additional_subscriptions;
+  if (!Array.isArray(urls)) {
+    return new Set();
+  }
+
+  const recommendations = ewe.subscriptions.getRecommendations();
+  const addedUrls = getPolicySubscriptionUrls(urls, recommendations);
+  const keptIds = recommendations
+    .filter(
+      ({ type, url, mv2URL }) =>
+        type === "ads" && (addedUrls.includes(url) || addedUrls.includes(mv2URL)),
+    )
+    .flatMap(({ id, requires }) => [id, ...(requires || [])]);
+  // The policy may name a filter list by either of its URLs
+  return new Set(
+    recommendations
+      .filter(({ id }) => keptIds.includes(id))
+      .flatMap(({ url, mv2URL }) => (mv2URL ? [url, mv2URL] : [url])),
+  );
+}
+
 async function addAdditionalSubscriptions() {
   const urls = Prefs.additional_subscriptions;
   if (!Array.isArray(urls)) {
@@ -168,7 +234,8 @@ async function addAdditionalSubscriptions() {
     return;
   }
 
-  for (const url of urls) {
+  const recommendations = ewe.subscriptions.getRecommendations();
+  for (const url of getPolicySubscriptionUrls(urls, recommendations)) {
     if (typeof url !== "string") {
       logger.error(`Invalid additional subscription URL: ${url}`);
       continue;

@@ -32,7 +32,10 @@ jest.mock("@eyeo/webext-ad-filtering-solution", () => ({
     },
     getMigrationErrors: jest.fn().mockResolvedValue([]),
     addDefaults: jest.fn().mockResolvedValue(undefined),
-    getSubscriptions: jest.fn().mockResolvedValue([])
+    getSubscriptions: jest.fn().mockResolvedValue([]),
+    getRecommendations: jest.fn().mockReturnValue([]),
+    has: jest.fn().mockResolvedValue(false),
+    add: jest.fn().mockResolvedValue(undefined)
   },
   experiments: {
     getFlag: jest.fn().mockResolvedValue(false)
@@ -78,11 +81,15 @@ jest.mock("../../adblockpluschrome/lib/notificationHelper.js", () => ({
   initNotifications: jest.fn().mockResolvedValue(undefined)
 }));
 
+let mockAdditionalSubscriptions: string[] = [];
+
 jest.mock("../../adblockpluschrome/lib/prefs.js", () => ({
   Prefs: {
     untilLoaded: Promise.resolve(),
     currentVersion: "",
-    additional_subscriptions: [],
+    get additional_subscriptions() {
+      return mockAdditionalSubscriptions;
+    },
     elemhide_debug: false,
     on: jest.fn()
   }
@@ -180,6 +187,9 @@ describe("subscriptionInit", () => {
     ewe.subscriptions.getMigrationErrors.mockResolvedValue([]);
     ewe.subscriptions.addDefaults.mockResolvedValue(undefined);
     ewe.subscriptions.getSubscriptions.mockResolvedValue([]);
+    ewe.subscriptions.getRecommendations.mockReturnValue([]);
+    ewe.subscriptions.has.mockResolvedValue(false);
+    ewe.subscriptions.add.mockResolvedValue(undefined);
     ewe.experiments.getFlag.mockResolvedValue(false);
     if (configureEwe) {
       configureEwe(ewe);
@@ -689,6 +699,72 @@ describe("subscriptionInit", () => {
       expect(
         (browser as any).declarativeNetRequest.getDynamicRules
       ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("admin policy", () => {
+    const easylist = { id: "easylist", url: "https://example.com/easylist" };
+    const german = { id: "german", url: "https://example.com/german" };
+    const combined = {
+      id: "combined",
+      url: "https://example.com/german+easylist",
+      includes: [easylist.id, german.id]
+    };
+
+    afterEach(() => {
+      mockAdditionalSubscriptions = [];
+    });
+
+    async function startWithPolicy(
+      hidden: boolean,
+      subscribed: string[] = []
+    ): Promise<any> {
+      (browser as any).runtime.getManifest = jest
+        .fn()
+        .mockReturnValue({ manifest_version: 3 });
+      mockAdditionalSubscriptions = [combined.url];
+      const { ewe } = await runStart(makeEweFirstRun(true, true), (eweMock) => {
+        eweMock.subscriptions.getSubscriptions.mockResolvedValue([
+          { id: "1", enabled: true }
+        ]);
+        eweMock.subscriptions.getRecommendations.mockReturnValue([
+          easylist,
+          german,
+          { ...combined, hidden }
+        ]);
+        eweMock.subscriptions.has.mockImplementation(async (url: string) =>
+          subscribed.includes(url)
+        );
+      });
+      return ewe;
+    }
+
+    function getAddedUrls(ewe: any): string[] {
+      return ewe.subscriptions.add.mock.calls.map(([url]: [string]) => url);
+    }
+
+    it("adds the lists that a hidden combined filter list combines instead of it", async () => {
+      const ewe = await startWithPolicy(true);
+
+      expect(getAddedUrls(ewe)).toEqual([easylist.url, german.url]);
+      expect(ewe.subscriptions.add).toHaveBeenCalledWith(easylist.url, {
+        reason: "admin_policy"
+      });
+    });
+
+    it("only adds the lists a hidden combined filter list combines that are missing", async () => {
+      const ewe = await startWithPolicy(true, [easylist.url]);
+
+      expect(getAddedUrls(ewe)).toEqual([german.url]);
+    });
+
+    it("adds a combined filter list as it is while it isn't hidden", async () => {
+      const ewe = await startWithPolicy(false);
+
+      expect(ewe.subscriptions.add).toHaveBeenCalledTimes(1);
+      expect(ewe.subscriptions.add).toHaveBeenCalledWith(combined.url, {
+        reason: "admin_policy"
+      });
     });
   });
 });

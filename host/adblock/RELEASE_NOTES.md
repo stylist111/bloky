@@ -1,5 +1,12 @@
 # Unreleased
 
+- Admin policies that add a language filter list that needs EasyList no
+  longer remove EasyList, or other filter lists that it needs.
+- On installs that get EasyList and language filter lists separately, admin
+  policies that add a language filter list that includes EasyList now add
+  EasyList and the language filter list on their own instead. Such policies
+  should be updated, as the filter lists that include EasyList will be removed
+  in a future version.
 - When the extension is installed by an administrator, for example on managed
   work or school devices, the first run page now opens only the first time for
   each browser account, instead of after every reinstall. This doesn't apply to

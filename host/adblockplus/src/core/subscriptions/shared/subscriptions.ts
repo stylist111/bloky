@@ -94,3 +94,47 @@ export function compareByNewFreeType(
   }
   return aNew ? -1 : 1;
 }
+
+/**
+ * Returns the URLs of the filter lists that an admin policy adds. On
+ * installations that use language-only filter lists, the filter lists that
+ * combine a language one with EasyList are hidden, and stand for the lists
+ * they combine.
+ *
+ * Only needed until the combined filter lists are removed.
+ * See: https://eyeo.atlassian.net/browse/LOVEAB-78
+ *
+ * @param urls - Filter list URLs from the admin policy
+ * @param recommendations - All recommended filter lists, including the hidden
+ *   ones
+ *
+ * @returns the URLs, with each hidden combined filter list replaced by the
+ *   URLs of the lists it combines
+ */
+export function getPolicySubscriptionUrls(
+  urls: string[],
+  recommendations: Array<{
+    id: string;
+    url: string;
+    mv2URL?: string;
+    hidden?: boolean;
+    includes?: string[];
+  }>
+): string[] {
+  return urls.flatMap((url) => {
+    const combined = recommendations.find(
+      (recommendation) =>
+        recommendation.hidden &&
+        recommendation.includes?.length &&
+        (recommendation.url === url || recommendation.mv2URL === url)
+    );
+    if (!combined?.includes) {
+      return [url];
+    }
+
+    const { includes } = combined;
+    return recommendations
+      .filter(({ id }) => includes.includes(id))
+      .map((recommendation) => recommendation.url);
+  });
+}

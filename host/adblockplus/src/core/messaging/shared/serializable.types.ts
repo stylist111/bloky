@@ -131,6 +131,11 @@ export interface SerializableRecommendation {
    */
   url: string;
   /**
+   * Where the recommended subscription can be found for MV2 in plain text
+   * (Manifest V3 only).
+   */
+  mv2URL?: string;
+  /**
    * Whether the subscription shouldn't be offered to the user, because it
    * belongs to the other way of picking language filter lists than the one
    * the user is on.
@@ -140,6 +145,10 @@ export interface SerializableRecommendation {
    * The identifiers of the subscriptions that this one depends on, if any.
    */
   requires?: string[];
+  /**
+   * The identifiers of the subscriptions that this one also contains, if any.
+   */
+  includes?: string[];
 }
 
 /**

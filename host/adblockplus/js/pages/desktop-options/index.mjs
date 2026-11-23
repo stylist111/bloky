@@ -32,6 +32,7 @@ import { premiumTypes } from "~/premium-subscriptions/shared";
 import {
   AI_SUMMARIES_SUBSCRIPTION_TYPE,
   compareByNewFreeType,
+  getPolicySubscriptionUrls,
   isAiSummariesRolledOut,
   isAiSummariesVisible,
   isNewFreeType
@@ -560,7 +561,9 @@ async function loadResources() {
         hidden: recommendation.hidden,
         homepage: null,
         id: recommendation.id,
+        includes: recommendation.includes,
         languages: recommendation.languages,
+        mv2URL: recommendation.mv2URL,
         recommended: recommendation.type,
         requires: recommendation.requires,
         title: recommendation.title,
@@ -1285,10 +1288,13 @@ async function populateLists() {
       messaging.prefs.get("additional_subscriptions"),
       messaging.subscriptions.get()
     ]);
+  const { recommendations } = await promisedResources;
 
   acceptableAdsUrl = url;
   acceptableAdsPrivacyUrl = privacyUrl;
-  additionalSubscriptions = additionalSubscriptionUrls;
+  additionalSubscriptions = Array.isArray(additionalSubscriptionUrls)
+    ? getPolicySubscriptionUrls(additionalSubscriptionUrls, recommendations)
+    : [];
 
   setAcceptableAds({ firstLoad: true });
 

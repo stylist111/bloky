@@ -100,10 +100,11 @@ function convertRecommendation({id, languages, title, includes, requires, type,
 
   if (!browser.declarativeNetRequest) {
     // In MV2 we have to switch the URL to be the mv2URL
-    return {id, languages, title, requires, type, url: mv2URL, hidden};
+    return {id, languages, title, requires, includes, type, url: mv2URL,
+            hidden};
   }
 
-  return {id, languages, title, requires, type, url, mv2URL, hidden};
+  return {id, languages, title, requires, includes, type, url, mv2URL, hidden};
 }
 
 function getSubscription(url) {

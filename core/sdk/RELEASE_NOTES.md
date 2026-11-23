@@ -1,5 +1,7 @@
 # Unreleased
 
+- `subscriptions.getRecommendations()` now returns the `includes` property of
+  the recommended subscriptions, as documented.
 - Added the `idb_data_loss` client attribute to the CDP and telemetry pings.
   It reports whether the browser deleted and recreated the IndexedDB database
   holding the subscriptions because it found it corrupt, as `none` or
