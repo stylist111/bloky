@@ -499,4 +499,99 @@ describe("Client attributes", function() {
         .toEqual({key: "language_only_filter_lists", value: "undefined"});
     });
   });
+
+  describe("IndexedDB data loss", function() {
+    const DATA_LOSS_KEY = "ewe:idb_data_loss";
+
+    async function setDataLoss(dataLoss) {
+      await env.browser.storage.local.set({[DATA_LOSS_KEY]: dataLoss});
+    }
+
+    async function getDataLossAttribute() {
+      const attributes = await clientAttributes.buildClientAttributes();
+      return attributes.find(a => a.key == "idb_data_loss");
+    }
+
+    function dataLossRecord(dataLossMessage, count = 1) {
+      return {
+        count,
+        ts: 1,
+        dataLoss: "total",
+        dataLossMessage,
+        oldVersion: 0
+      };
+    }
+
+    it("reports none if no data loss was recorded", async function() {
+      expect(await getDataLossAttribute())
+        .toEqual({key: "idb_data_loss", value: "none"});
+    });
+
+    for (const [message, category] of [
+      ["checksum mismatch", "checksum_mismatch"],
+      ["Corruption: checksum mismatch", "checksum_mismatch"],
+      ["block checksum mismatch", "block_checksum_mismatch"],
+      ["Corruption: 1 missing files; e.g.: 000005.ldb", "missing_files"],
+      ["bad block contents", "bad_block_contents"],
+      ["corrupted compressed block contents",
+       "corrupted_compressed_block_contents"],
+      ["VersionEdit", "versionedit"],
+      ["CURRENT file does not end with newline",
+       "current_file_does_not_end_with_newline"],
+      ["no meta-nextfile entry", "no_meta_nextfile_entry"],
+      ["file is too short", "file_is_too_short"],
+      ["Unknown corruption", "unknown_corruption"],
+      ["Internal error opening backing store for indexedDB.open.",
+       "open_failed"]
+    ]) {
+      it(`reports the category ${category} for "${message}"`, async function() {
+        await setDataLoss(dataLossRecord(`IndexedDB (database was corrupt): ${message}`));
+
+        expect(await getDataLossAttribute())
+          .toEqual({key: "idb_data_loss", value: `total:1:${category}`});
+      });
+    }
+
+    it("reports the category other for an unrecognized message", async function() {
+      await setDataLoss(dataLossRecord("IO error: 000003.log: Input/output error"));
+
+      expect(await getDataLossAttribute())
+        .toEqual({key: "idb_data_loss", value: "total:1:other"});
+    });
+
+    it("reports the category other without a message", async function() {
+      await setDataLoss(dataLossRecord(null));
+
+      expect(await getDataLossAttribute())
+        .toEqual({key: "idb_data_loss", value: "total:1:other"});
+    });
+
+    it("leaves the browser's message out", async function() {
+      await setDataLoss(dataLossRecord(
+        "IndexedDB (database was corrupt): Corruption: checksum mismatch: " +
+        "/Users/someone/Library/Application Support/000005.ldb"
+      ));
+
+      const attributes = await clientAttributes.buildClientAttributes();
+      expect(attributes).toContainEqual(
+        {key: "idb_data_loss", value: "total:1:checksum_mismatch"}
+      );
+      expect(JSON.stringify(attributes)).not.toContain("someone");
+    });
+
+    it("reports how many times data was lost", async function() {
+      await setDataLoss(dataLossRecord("Corruption: checksum mismatch", 14));
+
+      expect(await getDataLossAttribute())
+        .toEqual({key: "idb_data_loss", value: "total:14:checksum_mismatch"});
+    });
+
+    it("leaves out the data loss if it can't be read", async function() {
+      env.browser.storage.local.get = async() => {
+        throw new Error("Storage error");
+      };
+
+      expect(await getDataLossAttribute()).toBeUndefined();
+    });
+  });
 });

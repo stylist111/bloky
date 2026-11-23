@@ -1,5 +1,14 @@
 # Unreleased
 
+- Added the `idb_data_loss` client attribute to the CDP and telemetry pings.
+  It reports whether the browser deleted and recreated the IndexedDB database
+  holding the subscriptions because it found it corrupt, as `none` or
+  `<dataLoss>:<count>:<category>`, such as `total:1:checksum_mismatch`. The
+  category is that of the latest data loss, derived from the browser's
+  message, which itself isn't reported: the type of corruption Chromium
+  names, such as `checksum_mismatch` or `missing_files`, or
+  `unknown_corruption`, `open_failed` or `other`. Only Chromium-based browsers
+  report data loss.
 - Added `remoteConfig.recordSeen()`, which hosts call when the user is shown a
   new tab opened by an IPM campaign or an on-page dialog, and the facts based
   on it: `newTabsSeen`, `onPageDialogsSeen`, `reverseTrialRevealDialogsSeen`

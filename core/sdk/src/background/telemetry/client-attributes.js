@@ -28,10 +28,59 @@ import {STATES, getEntries as getLedgerEntries}
   from "../subscription-ledger.js";
 import {sumRuleCounts, getEnabledRulesetIds}
   from "../subscriptions-utils.js";
+import {getDataLoss} from "../idb.js";
 
 // Hashed in place of a URL for the ledger value that sums up the language
 // filter lists.
 const LANGUAGE_FILTER_LISTS = "language_filter_lists";
+
+// The corruption types Chromium names in its message about an IndexedDB data
+// loss, matched in Chromium's order, see `patterns` in
+// https://chromium.googlesource.com/chromium/src/+/main/third_party/leveldatabase/env_chromium.cc#601
+// The message itself isn't reported, as it can contain file paths.
+const CHROMIUM_CORRUPTION_PATTERNS = [
+  "missing files",
+  "log record too small",
+  "corrupted internal key",
+  "partial record",
+  "missing start of fragmented record",
+  "error in middle of record",
+  "unknown record type",
+  "truncated record at end",
+  "bad record length",
+  "VersionEdit",
+  "FileReader invoked with unexpected value",
+  "corrupted key",
+  "CURRENT file does not end with newline",
+  "no meta-nextfile entry",
+  "no meta-lognumber entry",
+  "no last-sequence-number entry",
+  "malformed WriteBatch",
+  "bad WriteBatch Put",
+  "bad WriteBatch Delete",
+  "unknown WriteBatch tag",
+  "WriteBatch has wrong count",
+  "bad entry in block",
+  "bad block contents",
+  "bad block handle",
+  "truncated block read",
+  "block checksum mismatch",
+  "checksum mismatch",
+  "corrupted compressed block contents",
+  "bad block type",
+  "bad magic number",
+  "file is too short"
+];
+
+const DATA_LOSS_CATEGORIES = [
+  ...CHROMIUM_CORRUPTION_PATTERNS.map(pattern => [
+    pattern, pattern.toLowerCase().replace(/[^a-z0-9]+/g, "_")
+  ]),
+  ["Unknown corruption", "unknown_corruption"],
+  // Chromium's message when opening the database failed again after it
+  // found it corrupt.
+  ["Internal error opening backing store", "open_failed"]
+];
 
 /**
  * Rounds a value to a single significant figure.
@@ -190,6 +239,42 @@ async function getStaticRuleCapacity() {
 }
 
 /**
+ * Picks the category of the browser's message about an IndexedDB data loss.
+ *
+ * @param {?string} message - The `dataLossMessage` reported by the browser
+ * @returns {string} One of the `DATA_LOSS_CATEGORIES`, or `other`
+ */
+function categorizeDataLoss(message) {
+  for (const [pattern, category] of DATA_LOSS_CATEGORIES) {
+    if ((message || "").includes(pattern)) {
+      return category;
+    }
+  }
+  return "other";
+}
+
+/**
+ * Builds the value that says whether the browser reset the IndexedDB database
+ * because it found it corrupt, as `none` or `<dataLoss>:<count>:<category>`,
+ * where the category is that of the latest data loss.
+ *
+ * @returns {Promise<string|undefined>} undefined if it couldn't be read.
+ */
+async function buildDataLossValue() {
+  try {
+    const dataLoss = await getDataLoss();
+    if (!dataLoss) {
+      return "none";
+    }
+    const category = categorizeDataLoss(dataLoss.dataLossMessage);
+    return `${dataLoss.dataLoss}:${dataLoss.count}:${category}`;
+  }
+  catch (e) {
+    sentry.reportError(e);
+  }
+}
+
+/**
  * Builds the client_attributes array for ping payloads.
  * @returns {Promise<Array>}
  * @ignore
@@ -218,6 +303,10 @@ export async function buildClientAttributes() {
     key: "language_only_filter_lists",
     value: Prefs.language_only_filter_lists || "undefined"
   });
+  const dataLoss = await buildDataLossValue();
+  if (dataLoss) {
+    clientAttributes.push({key: "idb_data_loss", value: dataLoss});
+  }
   if (facts.customFiltersCount != null) {
     clientAttributes.push({
       key: "custom_filters_count",

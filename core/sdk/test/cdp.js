@@ -1177,6 +1177,22 @@ describe("CDP", function() {
       }
     });
 
+    it("sends idb_data_loss", async function() {
+      await new Page(`${CROSS_DOMAIN_URL}/image.html`).loaded;
+      await startMetricsUploaderWithTestArgs();
+
+      let payload;
+      await waitForAssertion(async() => {
+        let requestLogs = await getRequestLogs(CDP_PHASE_3_ARGS.pingUrl);
+        expect(requestLogs).toHaveLength(1);
+        payload = requestLogs[0].body.payload;
+      }, LOGS_WAIT_INTERVAL_MS);
+
+      expect(payload.client_attributes).toContainEqual(
+        {key: "idb_data_loss", value: "none"}
+      );
+    });
+
     describe("ping_id_mint_count", function() {
       let originalMintCount;
 
