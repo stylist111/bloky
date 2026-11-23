@@ -28,6 +28,7 @@ import sentry from "../sentry.js";
 import {toTrackedFilterListUrl, isActiveFilterList}
   from "./filter-list-urls.js";
 import {getBlockedPerDay} from "./blocked-per-day.js";
+import {getSeenFacts} from "./seen-counts.js";
 
 const UNKNOWN_COUNTRY_CODE = "unknown";
 let _getFacts = async() => ({});
@@ -264,7 +265,7 @@ async function getDefaultFacts() {
   ];
   const [
     aaEnabled, trialDaysLeft, preferences, dynamicRules,
-    filterLists, clientIdStability, clientIdRotationFrequency
+    filterLists, clientIdStability, clientIdRotationFrequency, seenFacts
   ] = await Promise.all([
     hasAcceptableAdsEnabled(),
     getTrialDaysLeft(),
@@ -274,7 +275,8 @@ async function getDefaultFacts() {
     Promise.all(normalizedFilterUrls.slice(0, 10).map(sha256Prefix))
       .then(h => h.sort()),
     clientIds.getClientIdStability(),
-    clientIds.getClientIdRotationFrequency()
+    clientIds.getClientIdRotationFrequency(),
+    getSeenFacts()
   ]);
 
   let pingIdMintCount;
@@ -314,7 +316,8 @@ async function getDefaultFacts() {
     pingIdMintCount,
     eventsIdMintCount,
     clientIdStability,
-    clientIdRotationFrequency
+    clientIdRotationFrequency,
+    ...seenFacts
   };
 }
 
@@ -370,6 +373,28 @@ async function getDefaultFacts() {
  * @property {number} [activeDaysLast28] - The number of UTC days in the last
  *    28 days, including today, on which something was blocked. Undefined
  *    until 28 days have been tracked.
+ * @property {number} newTabsSeen - How many new tabs opened by IPM campaigns
+ *    the user has seen, as the start of the range the count falls into:
+ *    0, 1, 2 (2-4) or 5 (5 or more).
+ * @property {number} onPageDialogsSeen - How many on-page dialogs the user
+ *    has seen, counting every display and excluding the reverse trial
+ *    dialogs, as the start of the range the count falls into: 0, 1, 2 (2-7)
+ *    or 8 (8 or more).
+ * @property {number} reverseTrialRevealDialogsSeen - How many reverse trial
+ *    reveal dialogs the user has seen, as the start of the range the count
+ *    falls into: 0, 1, 2 (2-3) or 4 (4 or more).
+ * @property {number} reverseTrialEndDialogsSeen - How many reverse trial end
+ *    dialogs the user has seen, as the start of the range the count falls
+ *    into: 0, 1, 2 (2-3) or 4 (4 or more).
+ * @property {number} [lastNewTabSeenDate] - The timestamp when the user last
+ *    saw a new tab opened by an IPM campaign, in milliseconds since the epoch.
+ *    Undefined until one was seen.
+ * @property {number} [lastOnPageDialogSeenDate] - The timestamp when the user
+ *    last saw an on-page dialog, excluding the reverse trial dialogs, in
+ *    milliseconds since the epoch. Undefined until one was seen.
+ * @property {number} [lastReverseTrialDialogSeenDate] - The timestamp when
+ *    the user last saw a reverse trial dialog, reveal or end, in milliseconds
+ *    since the epoch. Undefined until one was seen.
  * @property {number} clientIdStability - Frequency of the most common
  *    client ID (IP address hash) in the client ID history, as a
  *    percentage of all entries. 0 if there isn't enough history yet.

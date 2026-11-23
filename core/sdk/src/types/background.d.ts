@@ -648,6 +648,42 @@ export interface Facts {
    * something was blocked. Undefined until 28 days have been tracked.
    */
   activeDaysLast28?: number;
+  /**
+   * How many new tabs opened by IPM campaigns the user has seen, as the start
+   * of the range the count falls into: 0, 1, 2 (2-4) or 5 (5 or more).
+   */
+  newTabsSeen?: number;
+  /**
+   * How many on-page dialogs the user has seen, counting every display and
+   * excluding the reverse trial dialogs, as the start of the range the count
+   * falls into: 0, 1, 2 (2-7) or 8 (8 or more).
+   */
+  onPageDialogsSeen?: number;
+  /**
+   * How many reverse trial reveal dialogs the user has seen, as the start of
+   * the range the count falls into: 0, 1, 2 (2-3) or 4 (4 or more).
+   */
+  reverseTrialRevealDialogsSeen?: number;
+  /**
+   * How many reverse trial end dialogs the user has seen, as the start of the
+   * range the count falls into: 0, 1, 2 (2-3) or 4 (4 or more).
+   */
+  reverseTrialEndDialogsSeen?: number;
+  /**
+   * The timestamp when the user last saw a new tab opened by an IPM campaign
+   * in milliseconds. Undefined until one was seen.
+   */
+  lastNewTabSeenDate?: number;
+  /**
+   * The timestamp when the user last saw an on-page dialog, excluding the
+   * reverse trial dialogs, in milliseconds. Undefined until one was seen.
+   */
+  lastOnPageDialogSeenDate?: number;
+  /**
+   * The timestamp when the user last saw a reverse trial dialog, reveal or
+   * end, in milliseconds. Undefined until one was seen.
+   */
+  lastReverseTrialDialogSeenDate?: number;
 }
 
 /**
@@ -1159,6 +1195,19 @@ declare module "@eyeo/webext-ad-filtering-solution" {
      * re-downloading the remote config.
      */
     const updateFacts: () => Promise<void>;
+
+    /**
+     * Records that the user has been shown a new tab or an on-page dialog,
+     * and re-evaluates cohorts with the updated facts.
+     * @param type - What was shown
+     */
+    const recordSeen: (
+      type:
+        | "newTab"
+        | "onPageDialog"
+        | "reverseTrialRevealDialog"
+        | "reverseTrialEndDialog"
+    ) => Promise<void>;
   }
 
   namespace cohorts {

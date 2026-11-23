@@ -1,5 +1,13 @@
 # Unreleased
 
+# 0.20.0
+
+- Added support for the `newTabsSeen`, `onPageDialogsSeen`,
+  `reverseTrialRevealDialogsSeen` and `reverseTrialEndDialogsSeen` facts with
+  numeric operators, and for the `lastNewTabSeenDate`,
+  `lastOnPageDialogSeenDate` and `lastReverseTrialDialogSeenDate` facts with
+  numeric and relative time operators.
+
 # 0.19.0
 
 - Added support for the `activeDaysLast28` fact with numeric operators.

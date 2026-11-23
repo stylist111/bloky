@@ -64,6 +64,7 @@ import * as sentry from "./sentry.js";
 import {hashString} from "../all/hashing.js";
 import {logLevelNamesToNumbers} from "../all/telemetry.js";
 import {remoteConfigState, setFactsGetter} from "./remote-config/storage.js";
+import {reset as resetSeenCounts} from "./remote-config/seen-counts.js";
 import {MILLIS_IN_DAY, MILLIS_IN_HOUR} from "../../adblockpluscore/lib/time.js";
 
 const serverLoggerInstance = new telemetry.default.ServerLogger("test_ewe_background");
@@ -465,6 +466,7 @@ export default {
 
   // cohorts
   resetCohortsData: cohorts.reset,
+  resetSeenCounts,
   mockFacts(facts) {
     setFactsGetter(() => facts);
   },

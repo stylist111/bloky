@@ -1,5 +1,14 @@
 # Unreleased
 
+- Added `remoteConfig.recordSeen()`, which hosts call when the user is shown a
+  new tab opened by an IPM campaign or an on-page dialog, and the facts based
+  on it: `newTabsSeen`, `onPageDialogsSeen`, `reverseTrialRevealDialogsSeen`
+  and `reverseTrialEndDialogsSeen`, and the dates `lastNewTabSeenDate`,
+  `lastOnPageDialogSeenDate` and `lastReverseTrialDialogSeenDate`, the last
+  one covering both reverse trial dialogs. Counts are reported as the start of
+  the range they fall into, and dates are left unset until something was seen,
+  so conditions that use them are skipped. The facts snapshot leaves the dates
+  out.
 - Fixed `:-abp-contains()` skipping elements nested inside an element that
   didn't match. Filters using an anchored regular expression, such as
   `div:-abp-contains(/^Ad$/)`, now also match nested elements whose text

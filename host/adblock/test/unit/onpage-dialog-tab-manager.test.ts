@@ -75,6 +75,9 @@ vi.mock("@eyeo/webext-ad-filtering-solution", () => ({
       debug(): void {}
     },
   },
+  remoteConfig: {
+    recordSeen: vi.fn(),
+  },
 }));
 
 vi.mock("@eyeo-fragments/opd-persistence-experiment/background", () => ({
@@ -366,6 +369,27 @@ describe("showOnpageDialog with per-campaign overrides", () => {
     expect(eventsNamed(spy, "rendered")).toEqual([
       ["rendered", { ipmId: "campaign-1", displayCount: 2 }, "campaign-1"],
     ]);
+  });
+
+  it("records every display of a dialog as seen", async () => {
+    vi.mocked(getCampaignConfig).mockReturnValue({ ignoreCooldown: true });
+    vi.mocked(ewe.remoteConfig.recordSeen).mockClear();
+
+    await showOnFreshTab(campaignDialog);
+    await showOnFreshTab(campaignDialog);
+
+    expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledTimes(2);
+    expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledWith("onPageDialog");
+  });
+
+  it("does not record a dialog that failed to inject as seen", async () => {
+    vi.mocked(getCampaignConfig).mockReturnValue({ ignoreCooldown: true });
+    vi.mocked(ewe.remoteConfig.recordSeen).mockClear();
+    failInjection("Could not establish connection. Receiving end does not exist.");
+
+    await showOnFreshTab(campaignDialog);
+
+    expect(ewe.remoteConfig.recordSeen).not.toHaveBeenCalled();
   });
 
   it("reports a failed injection with the impression it consumed", async () => {

@@ -549,4 +549,59 @@ describe("Cohort Data Validation", function () {
       "`invalid operator withinLast for fact: activeDaysLast28`",
     ]);
   });
+
+  it("validates the seen count facts with numeric operators", async function () {
+    const countFacts = [
+      "newTabsSeen",
+      "onPageDialogsSeen",
+      "reverseTrialRevealDialogsSeen",
+      "reverseTrialEndDialogsSeen",
+    ];
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: countFacts.map((fact) => ({
+        name: `${fact} cohort`,
+        conditions: {
+          all: [
+            { fact, operator: "equal", value: 2 },
+            { fact, operator: "withinLast", value: 1 },
+          ],
+        },
+        event: { type: `${fact}_2_3` },
+      })),
+    };
+    const result = validateRemoteConfig(data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual(
+      countFacts.map(
+        (fact) => `\`invalid operator withinLast for fact: ${fact}\``,
+      ),
+    );
+  });
+
+  it("validates the last seen date facts with relative time operators", async function () {
+    const dateFacts = [
+      "lastNewTabSeenDate",
+      "lastOnPageDialogSeenDate",
+      "lastReverseTrialDialogSeenDate",
+    ];
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: dateFacts.map((fact) => ({
+        name: `${fact} cohort`,
+        conditions: {
+          all: [
+            { fact, operator: "olderThan", value: 86400000 },
+            { fact, operator: "withinLast", value: 259200000 },
+          ],
+        },
+        event: { type: `${fact}_1_3d` },
+      })),
+    };
+    const result = validateRemoteConfig(data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual([]);
+  });
 });
