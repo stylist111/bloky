@@ -54,6 +54,7 @@ import {validate as validateSubscriptions,
         updateSubscriptionInformation, recoverMigrationErrorSubscriptions}
   from "./subscriptions.js";
 import {start as startSubscriptionLedger} from "./subscription-ledger.js";
+import {detectInterruptedAddDefaults} from "./add-defaults-trace.js";
 import {migrateCustomFilters, clearRulesetUpdates,
         removeSubscriptionsDynamicFilters, enableAllDisabledStaticRules,
         recreateDNRRulesIfNecessary}
@@ -370,6 +371,7 @@ async function startEngine(addonInfo) {
   // The ledger must be seeded before the subscriptions get migrated or
   // updated, since those changes are recorded too.
   await startSubscriptionLedger();
+  await detectInterruptedAddDefaults();
 
   let {filterStorage} = filterEngine;
   let firstRun = {

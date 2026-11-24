@@ -594,4 +594,43 @@ describe("Client attributes", function() {
       expect(await getDataLossAttribute()).toBeUndefined();
     });
   });
+
+  describe("addDefaults() trace", function() {
+    async function getAddDefaultsAttribute() {
+      const attributes = await clientAttributes.buildClientAttributes();
+      return attributes.find(a => a.key == "debug_add_defaults");
+    }
+
+    it("reports none if addDefaults() never ran", async function() {
+      expect(await getAddDefaultsAttribute())
+        .toEqual({key: "debug_add_defaults", value: "none"});
+    });
+
+    for (const [stored, value] of [
+      ["skipped", "skipped"],
+      ["running", "running"],
+      ["completed:2.346:0", "completed:2:0"],
+      ["completed:0.043:0", "completed:0.04:0"],
+      ["completed:753.2:2", "completed:800:2"],
+      ["interrupted:browser_restarted", "interrupted:browser_restarted"],
+      ["interrupted:same_session", "interrupted:same_session"]
+    ]) {
+      it(`reports ${value} for ${stored}`, async function() {
+        await env.browser.storage.local.set(
+          {"ewe:debug_add_defaults": stored}
+        );
+
+        expect(await getAddDefaultsAttribute())
+          .toEqual({key: "debug_add_defaults", value});
+      });
+    }
+
+    it("leaves out the trace if it can't be read", async function() {
+      env.browser.storage.local.get = async() => {
+        throw new Error("Storage error");
+      };
+
+      expect(await getAddDefaultsAttribute()).toBeUndefined();
+    });
+  });
 });

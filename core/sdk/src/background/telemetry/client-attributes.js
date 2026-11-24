@@ -29,6 +29,7 @@ import {STATES, getEntries as getLedgerEntries}
 import {sumRuleCounts, getEnabledRulesetIds}
   from "../subscriptions-utils.js";
 import {getDataLoss} from "../idb.js";
+import {getAddDefaultsState} from "../add-defaults-trace.js";
 
 // Hashed in place of a URL for the ledger value that sums up the language
 // filter lists.
@@ -275,6 +276,30 @@ async function buildDataLossValue() {
 }
 
 /**
+ * Builds the value that says whether the last run of `addDefaults()`
+ * finished, as `none`, `skipped`, `running`, `completed:<seconds>:<errors>`
+ * or `interrupted:<restart>`, with the seconds rounded.
+ *
+ * @returns {Promise<string|undefined>} undefined if it couldn't be read.
+ */
+async function buildAddDefaultsValue() {
+  try {
+    const state = await getAddDefaultsState();
+    if (!state) {
+      return "none";
+    }
+    const [status, seconds, errors] = state.split(":");
+    if (status == "completed") {
+      return `${status}:${roundSig1(Number(seconds))}:${errors}`;
+    }
+    return state;
+  }
+  catch (e) {
+    sentry.reportError(e);
+  }
+}
+
+/**
  * Builds the client_attributes array for ping payloads.
  * @returns {Promise<Array>}
  * @ignore
@@ -306,6 +331,10 @@ export async function buildClientAttributes() {
   const dataLoss = await buildDataLossValue();
   if (dataLoss) {
     clientAttributes.push({key: "idb_data_loss", value: dataLoss});
+  }
+  const addDefaults = await buildAddDefaultsValue();
+  if (addDefaults) {
+    clientAttributes.push({key: "debug_add_defaults", value: addDefaults});
   }
   if (facts.customFiltersCount != null) {
     clientAttributes.push({

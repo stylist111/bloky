@@ -1,5 +1,13 @@
 # Unreleased
 
+- Added the temporary `debug_add_defaults` client attribute to the CDP and
+  telemetry pings. It reports whether the last run of
+  `subscriptions.addDefaults()` finished: `none` if it never ran, `skipped`
+  if it had no subscriptions to add, `running`, `completed:<seconds>:<errors>`
+  with the time it took and how many subscriptions it failed to add, or
+  `interrupted:browser_restarted` or `interrupted:same_session` if it stopped
+  part way because the browser quit or the extension's background context
+  restarted. It will be removed again.
 - `subscriptions.getRecommendations()` now returns the `includes` property of
   the recommended subscriptions, as documented.
 - Added the `idb_data_loss` client attribute to the CDP and telemetry pings.

@@ -41,6 +41,8 @@ import {withKeepAlive} from "./keepalive.js";
 import account from "./account/index.js";
 import {REASONS, KNOWN_REASONS, STATES, record as recordChange,
         getEntries as getLedgerEntries} from "./subscription-ledger.js";
+import {recordAddDefaultsStart, recordAddDefaultsEnd,
+        recordAddDefaultsSkipped} from "./add-defaults-trace.js";
 
 const ACCEPTABLE_ADS_ID = "0798B6A2-94A4-4ADF-89ED-BEC112FC4C7F";
 const ACCEPTABLE_ADS_MV2_URL = "https://easylist-downloads.adblockplus.org/exceptionrules.txt";
@@ -1122,6 +1124,7 @@ export default {
     }
 
     if (subscriptions.length === 0) {
+      await recordAddDefaultsSkipped();
       return;
     }
 
@@ -1137,6 +1140,7 @@ export default {
     // ruleset doesn't fit within the browser's static rule count limit.
     let errors = [];
     await withKeepAlive(async () => {
+      await recordAddDefaultsStart();
       for (let subscription of subscriptions) {
         try {
           // The required subscriptions are already in the list, in order.
@@ -1147,6 +1151,7 @@ export default {
           errors.push(e);
         }
       }
+      await recordAddDefaultsEnd(errors.length);
     });
 
     throwErrors(errors);

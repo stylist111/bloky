@@ -1193,6 +1193,26 @@ describe("CDP", function() {
       );
     });
 
+    it("sends debug_add_defaults", async function() {
+      await new Page(`${CROSS_DOMAIN_URL}/image.html`).loaded;
+      await startMetricsUploaderWithTestArgs();
+
+      let payload;
+      await waitForAssertion(async() => {
+        let requestLogs = await getRequestLogs(CDP_PHASE_3_ARGS.pingUrl);
+        expect(requestLogs).toHaveLength(1);
+        payload = requestLogs[0].body.payload;
+      }, LOGS_WAIT_INTERVAL_MS);
+
+      // Other tests add the default subscriptions, so any state can be left.
+      expect(payload.client_attributes).toContainEqual({
+        key: "debug_add_defaults",
+        value: expect.stringMatching(
+          /^(none|skipped|running|completed:[\d.]+:\d+|interrupted:(browser_restarted|same_session))$/
+        )
+      });
+    });
+
     describe("ping_id_mint_count", function() {
       let originalMintCount;
 

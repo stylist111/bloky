@@ -249,6 +249,40 @@ describe("EWE.subscriptions", function() {
         expect(enabledRulesets).toEqual([]);
         expect(prefs.language_only_filter_lists).toBeNull();
       });
+
+      describe("trace", function() {
+        const TRACE_KEY = "ewe:debug_add_defaults";
+
+        async function getTrace() {
+          const stored = await env.browser.storage.local.get(TRACE_KEY);
+          return stored[TRACE_KEY];
+        }
+
+        it("records that the run finished", async function() {
+          failingIds = [];
+
+          await subscriptions.addDefaults("en");
+
+          expect(await getTrace()).toMatch(/^completed:\d+(\.\d+)?:0$/);
+        });
+
+        it("records how many of the defaults failed to be added", async function() {
+          await expect(subscriptions.addDefaults("en"))
+            .rejects.toThrow(DNR_ERROR);
+
+          expect(await getTrace()).toMatch(/^completed:\d+(\.\d+)?:1$/);
+        });
+
+        it("records a skipped run when an installation keeps its subscriptions", async function() {
+          // eslint-disable-next-line no-undef
+          const {CountableSubscription} = global.subscriptionClasses;
+          env.setFilterStorageSubscriptions([new CountableSubscription()]);
+
+          await subscriptions.addDefaults("en");
+
+          expect(await getTrace()).toEqual("skipped");
+        });
+      });
     });
   });
 
