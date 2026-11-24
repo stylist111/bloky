@@ -1,5 +1,7 @@
 # Unreleased
 
+# 4.53.0 - 2026-11-24
+
 - Updated snippets to 2.19.0
 
 - On installs that get EasyList and language filter lists separately, admin

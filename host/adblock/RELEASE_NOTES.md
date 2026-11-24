@@ -1,5 +1,7 @@
 # Unreleased
 
+# 6.55.0 - 2026-11-24
+
 - Updated snippets to 2.19.0
 
 - Admin policies that add a language filter list that needs EasyList no
