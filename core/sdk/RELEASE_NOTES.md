@@ -1,5 +1,14 @@
 # Unreleased
 
+- In element hiding emulation filters, `:-abp-contains()` selectors can now be
+  used without being prefixed with other selectors. This is useful when being
+  nested inside `:not` selectors, for example
+  `example.com#?#p:not(:-abp-contains(example))`.
+- Fixed `:-abp-contains()` not checking the contained region too broadly when
+  used in a `:not` selector, resulting in elements being incorrectly not hidden.
+- Fixed `:not` selectors containing other custom element hiding emulation
+  selectors like `:-abp-contains()` not correctly matching subsequent sibling
+  elements. This has also been fixed for `:-abp-has` / `:has` selectors.
 - Added the temporary `debug_add_defaults` client attribute to the CDP and
   telemetry pings. It reports whether the last run of
   `subscriptions.addDefaults()` finished: `none` if it never ran, `skipped`
