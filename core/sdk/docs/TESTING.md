@@ -382,7 +382,7 @@ on the simulator using these commands:
 
 ```sh
 # 1. Install dependencies (if not already done)
-npm install
+npm ci
 
 # 2. Build the Safari extension with webpack
 npx webpack -c ./core/sdk/scripts/safari/webpack.config.js --entry ./core/sdk/test/extension-safari/index.js

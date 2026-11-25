@@ -33,7 +33,7 @@ function resolveBundleSrc(bundle) {
     }
     if (!existsSync(packagePath)) {
       throw new Error(
-        `${bundle.package} not found. Do you need to npm install?`
+        `${bundle.package} not found. Do you need to run npm ci?`
       );
     }
 

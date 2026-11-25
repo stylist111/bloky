@@ -32,7 +32,7 @@ function resolveBundleSrc(bundle) {
       packagePath = `../../fragment/${bundle.package}`;
     }
     if (!existsSync(packagePath)) {
-      throw new Error(`${bundle.package} not found. Do you need to npm install?`);
+      throw new Error(`${bundle.package} not found. Do you need to run npm ci?`);
     }
 
     if (Array.isArray(bundle.src)) {

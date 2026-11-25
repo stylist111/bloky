@@ -63,13 +63,15 @@ WSL](https://docs.microsoft.com/windows/wsl/install-win10).
 ## Running scripts in the monorepo
 
 All npm scripts in this sections are run from the root of this repository, and
-assume that dependencies have been installed using `npm install`.
+assume that dependencies have been installed using `npm ci`.
 
 ```sh
-# Installs all dependencies, and updates the package-lock.json file when
-# dependencies have been changed.
-npm install
+# Installs all dependencies exactly as specified in the package-lock.json file.
+npm ci
 ```
+
+Only use `npm install` when you intend to update the package-lock.json file
+(e.g. when adding a new package or upgrading an existing one).
 
 Rerun the above commands when the dependencies might have changed, e.g. after
 checking out a new revision.
@@ -239,7 +241,7 @@ npm run lint-fix
 
 ### Pre-commit hook
 
-A [husky](https://typicode.github.io/husky/) pre-commit hook is installed automatically when you run `npm install`.
+A [husky](https://typicode.github.io/husky/) pre-commit hook is installed automatically when you run `npm ci` or `npm install`.
 On every `git commit` it runs [lint-staged](https://github.com/lint-staged/lint-staged), which lints and formats only your staged files (`eslint --fix` and `prettier --write`, see `.lintstagedrc.json`).
 
 Because the fixers run with `--fix`/`--write`, the hook may **modify your staged files and re-stage those fixes automatically**,

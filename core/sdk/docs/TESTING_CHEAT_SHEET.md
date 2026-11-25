@@ -88,7 +88,7 @@ docker run --shm-size=2g -it -e TEST_SUITES="suite_1 suite_2" -e TEST_PARAMS="3 
 ## I just want to run the tests on my machine, give me the command
 
 ```
-npm i
+npm ci
 npm run -w @eyeo/webext-ad-filtering-solution build
 npm run -w @eyeo/webext-ad-filtering-solution test
 npm run -w @eyeo/webext-ad-filtering-solution test:functional -- {2|3} {chromium|chrome|firefox|edge}

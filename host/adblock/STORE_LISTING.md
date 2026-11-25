@@ -94,7 +94,7 @@ Then install the above requirements and run the commands below from within Bash.
 
 In order to build the extension, run the following command (install the required npm packages)
 
-    npm install
+    npm ci
 
 ## Building the extension
 
@@ -127,6 +127,6 @@ Merge request: https://github.com/mozilla/webextension-polyfill/pull/719
 
 ```md
 On Debian or Ubuntu: Run the following commands using Node 24.20.0 and npm 11.11.0:
-npm install
+npm ci
 npm run build:release -- --scope=adblock -- chrome 2
 ```

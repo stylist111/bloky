@@ -29,7 +29,7 @@ for further information.
 * [Documentation](#documentation)
 * [Development](#development)
   * [Prerequisites](#prerequisites)
-  * [Installing/Updating dependencies](#installingupdating-dependencies)
+  * [Installing dependencies](#installing-dependencies)
   * [Building the library](#building-the-library)
   * [Building the documentation](#building-the-documentation)
   * [Linting the code](#linting-the-code)
@@ -407,10 +407,10 @@ For more information, please refer to the [API documention][api-docs].
 * Node >= 18.16
 * npm >= 9
 
-### Installing/Updating dependencies
+### Installing dependencies
 
 ```
-npm install
+npm ci
 ```
 
 ### Building the library

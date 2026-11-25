@@ -48,7 +48,7 @@ else
 fi
 
 pushd $testingProject
-npm install
+npm ci
 
 # Run tests
 env \
