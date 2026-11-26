@@ -1,5 +1,10 @@
 # Unreleased
 
+- Added the `combined_lists` client attribute to the CDP and telemetry pings.
+  It reports how many of the filter lists that combine a language filter list
+  with EasyList, such as "EasyList Germany+EasyList", the subscription ledger
+  records as enabled or disabled (not removed), e.g. `1`. It's left out if
+  the ledger can't be read, like `filter_lists_ledger`.
 - In element hiding emulation filters, `:-abp-contains()` selectors can now be
   used without being prefixed with other selectors. This is useful when being
   nested inside `:not` selectors, for example

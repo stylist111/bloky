@@ -1193,6 +1193,22 @@ describe("CDP", function() {
       );
     });
 
+    it("sends combined_lists", async function() {
+      await new Page(`${CROSS_DOMAIN_URL}/image.html`).loaded;
+      await startMetricsUploaderWithTestArgs();
+
+      let payload;
+      await waitForAssertion(async() => {
+        let requestLogs = await getRequestLogs(CDP_PHASE_3_ARGS.pingUrl);
+        expect(requestLogs).toHaveLength(1);
+        payload = requestLogs[0].body.payload;
+      }, LOGS_WAIT_INTERVAL_MS);
+
+      expect(payload.client_attributes).toContainEqual(
+        {key: "combined_lists", value: "0"}
+      );
+    });
+
     it("sends debug_add_defaults", async function() {
       await new Page(`${CROSS_DOMAIN_URL}/image.html`).loaded;
       await startMetricsUploaderWithTestArgs();

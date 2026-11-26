@@ -20,7 +20,7 @@ import {truncateTimestampToDayStart} from "#adblockpluscore/lib/time.js";
 import {recommendations} from "#adblockpluscore/lib/recommendations.js";
 import {sha256Prefix} from "../../all/hashing.js";
 import {getAllFacts} from "../remote-config/storage.js";
-import {TRACKED_URLS, toTrackedFilterListUrl}
+import {TRACKED_URLS, isCombinedFilterListUrl, toTrackedFilterListUrl}
   from "../remote-config/filter-list-urls.js";
 import {Prefs} from "../prefs.js";
 import sentry from "../sentry.js";
@@ -173,19 +173,10 @@ async function buildLanguageFilterListsValue(entries) {
  * `:ruleset_disabled` is appended to its value. One more value sums up the
  * language filter lists (see `buildLanguageFilterListsValue()`).
  *
- * @returns {Promise<string[]|undefined>} The sorted values, or undefined if
- *   the ledger couldn't be read.
+ * @param {Object} entries - The ledger entries, keyed by URL
+ * @returns {Promise<string[]>} The sorted values.
  */
-async function buildFilterListsLedger() {
-  let entries;
-  try {
-    entries = await getLedgerEntries();
-  }
-  catch (e) {
-    sentry.reportError(e);
-    return;
-  }
-
+async function buildFilterListsLedger(entries) {
   const entriesByTrackedUrl = new Map();
   for (const url of Object.keys(entries).sort()) {
     for (const trackedUrl of toTrackedFilterListUrl(url)) {
@@ -210,6 +201,37 @@ async function buildFilterListsLedger() {
   }));
   values.push(await buildLanguageFilterListsValue(entries));
   return values.sort();
+}
+
+/**
+ * Counts the filter lists that combine a language filter list with EasyList
+ * (see `isCombinedFilterListUrl()`) that the subscription ledger records as
+ * enabled or disabled (not removed).
+ *
+ * @param {Object} entries - The ledger entries, keyed by URL
+ * @returns {string}
+ */
+function buildCombinedListsValue(entries) {
+  const count = Object.entries(entries).filter(
+    ([url, entry]) =>
+      entry.state != STATES.REMOVED && isCombinedFilterListUrl(url)
+  ).length;
+  return String(count);
+}
+
+/**
+ * Reads the subscription ledger, reporting it if that fails.
+ *
+ * @returns {Promise<Object|undefined>} The ledger entries, keyed by URL, or
+ *   undefined if the ledger couldn't be read.
+ */
+async function readLedgerEntries() {
+  try {
+    return await getLedgerEntries();
+  }
+  catch (e) {
+    sentry.reportError(e);
+  }
 }
 
 /**
@@ -320,9 +342,16 @@ export async function buildClientAttributes() {
   if (facts.filterLists != null) {
     clientAttributes.push({key: "filter_lists", values: facts.filterLists});
   }
-  const filterListsLedger = await buildFilterListsLedger();
-  if (filterListsLedger) {
-    clientAttributes.push({key: "filter_lists_ledger", values: filterListsLedger});
+  const ledgerEntries = await readLedgerEntries();
+  if (ledgerEntries) {
+    clientAttributes.push({
+      key: "filter_lists_ledger",
+      values: await buildFilterListsLedger(ledgerEntries)
+    });
+    clientAttributes.push({
+      key: "combined_lists",
+      value: buildCombinedListsValue(ledgerEntries)
+    });
   }
   clientAttributes.push({
     key: "language_only_filter_lists",

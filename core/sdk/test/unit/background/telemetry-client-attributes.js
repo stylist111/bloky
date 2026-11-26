@@ -500,6 +500,49 @@ describe("Client attributes", function() {
     });
   });
 
+  describe("combined filter lists", function() {
+    async function getCombinedLists() {
+      const attributes = await clientAttributes.buildClientAttributes();
+      return attributes.find(a => a.key == "combined_lists");
+    }
+
+    it("counts the combined filter lists that the ledger records as enabled or disabled", async function() {
+      await setLedger({
+        [EASYLIST_GERMANY_MV3]: {state: "enabled", reason: "default", ts: 1},
+        [MV3_BASE + "liste_fr+easylist.txt"]:
+          {state: "disabled", reason: "user_action", ts: 2},
+        [MV3_BASE + "rolist+easylist.txt"]:
+          {state: "removed", reason: "migration", ts: 3},
+        [EASYLIST_MV3]: {state: "enabled", reason: "migration", ts: 4},
+        "https://example.com/list+easylist.txt":
+          {state: "enabled", reason: "user_action", ts: 5}
+      });
+
+      expect(await getCombinedLists())
+        .toEqual({key: "combined_lists", value: "2"});
+    });
+
+    it("counts the Manifest V2 URLs of combined filter lists", async function() {
+      delete env.browser.declarativeNetRequest;
+      await setLedger({
+        [MV2_BASE + "easylistgermany+easylist.txt"]:
+          {state: "enabled", reason: "default", ts: 1}
+      });
+
+      expect(await getCombinedLists())
+        .toEqual({key: "combined_lists", value: "1"});
+    });
+
+    it("reports 0 without combined filter lists", async function() {
+      await setLedger({
+        [EASYLIST_MV3]: {state: "enabled", reason: "default", ts: 1}
+      });
+
+      expect(await getCombinedLists())
+        .toEqual({key: "combined_lists", value: "0"});
+    });
+  });
+
   describe("IndexedDB data loss", function() {
     const DATA_LOSS_KEY = "ewe:idb_data_loss";
 
