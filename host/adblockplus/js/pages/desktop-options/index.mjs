@@ -33,8 +33,6 @@ import {
   AI_SUMMARIES_SUBSCRIPTION_TYPE,
   compareByNewFreeType,
   getPolicySubscriptionUrls,
-  isAiSummariesRolledOut,
-  isAiSummariesVisible,
   isNewFreeType
 } from "~/core/subscriptions/shared";
 import {
@@ -85,9 +83,6 @@ let promisedDateFormat = null;
 let promisedResources = null;
 
 const collections = Object.create(null);
-// Whether the "Hide AI search summaries" option is rolled out to the
-// current user
-let aiSummariesRolledOut = false;
 const { getMessage } = browser.i18n;
 const customFilters = [];
 const syncErrorIds = new Map([
@@ -435,10 +430,6 @@ function addSubscription(subscription) {
       }
       break;
     case AI_SUMMARIES_SUBSCRIPTION_TYPE:
-      if (isAiSummariesVisible(aiSummariesRolledOut, disabled === false)) {
-        collection = collections.recommendedFreeList;
-      }
-      break;
     case "notifications":
     case "privacy":
     case "social":
@@ -467,15 +458,6 @@ function addSubscription(subscription) {
 
 function updateSubscription(subscription) {
   for (const name in collections) collections[name].updateItem(subscription);
-
-  // Users who turned the AI search summaries list on see its row even
-  // outside the rollout (addItem ignores rows that already exist)
-  if (
-    subscription.recommended === AI_SUMMARIES_SUBSCRIPTION_TYPE &&
-    subscription.disabled === false
-  ) {
-    collections.recommendedFreeList.addItem(subscription);
-  }
 
   if (subscription.recommended == "ads") {
     if (subscription.disabled) collections.langs.removeItem(subscription);
@@ -549,11 +531,7 @@ async function loadResources() {
   try {
     await loadLanguageNames();
 
-    const [flags, recommendations] = await Promise.all([
-      ewe.experiments.getFlags(),
-      messaging.app.get("recommendations")
-    ]);
-    aiSummariesRolledOut = isAiSummariesRolledOut(flags);
+    const recommendations = await messaging.app.get("recommendations");
     for (const recommendation of recommendations) {
       const subscription = {
         disabled: true,
@@ -1182,15 +1160,6 @@ function getListBoxItems(subscriptions) {
     // Language filter lists of the other way of picking them are only shown
     // to users who already added them
     if (hidden && !selected) continue;
-
-    // Like in the General tab, the "Hide AI search summaries" list is only
-    // offered to users in the rollout, or to users who already added it
-    if (
-      recommended === AI_SUMMARIES_SUBSCRIPTION_TYPE &&
-      !isAiSummariesVisible(aiSummariesRolledOut, selected)
-    ) {
-      continue;
-    }
 
     // If subscription is premium, then it will not appear in the
     // advanced built-in filters

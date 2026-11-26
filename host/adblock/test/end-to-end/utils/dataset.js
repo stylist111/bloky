@@ -353,11 +353,9 @@ export const premiumPopupToggleItems = [
 
 /**
  * The free "Hide AI search summaries" filter list and its popup toggle
- * section, shown once the list is a recommended subscription and the option
- * is rolled out to the user.
+ * section, shown once the list is a recommended subscription.
  */
 export const aiSummariesFilterList = {
-  // Not part of defaultFilterLists: the row is hidden outside the rollout
   ...addTestIdAndCheckboxSelector({
     name: "ai_summaries",
     text: "Hide AI search summaries",

@@ -15,43 +15,7 @@
  * along with Adblock Plus.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-import {
-  AI_SUMMARIES_FLAG,
-  AI_SUMMARIES_SUBSCRIPTION_TYPE
-} from "./subscriptions.types";
-
-/**
- * Checks whether the "Hide AI search summaries" option is rolled out to the
- * current user, based on the experiment flags
- *
- * @param flags - All experiment flags of the current user
- *
- * @returns whether the option is rolled out to the user
- */
-export function isAiSummariesRolledOut(
-  flags: Record<string, unknown> | undefined
-): boolean {
-  // The flags are not available while the background is restarting
-  return flags?.[AI_SUMMARIES_FLAG] === true;
-}
-
-/**
- * Checks whether the "Hide AI search summaries" option should be shown in
- * the options page
- *
- * @param isRolledOut - Whether the option is rolled out to the user
- * @param isEnabled - Whether the user already turned the filter list on
- *
- * @returns whether the option should be shown
- */
-export function isAiSummariesVisible(
-  isRolledOut: boolean,
-  isEnabled: boolean
-): boolean {
-  // Users who opted in keep seeing the option even if they are not (or no
-  // longer) part of the experiment, so they can turn it off again
-  return isRolledOut || isEnabled;
-}
+import { AI_SUMMARIES_SUBSCRIPTION_TYPE } from "./subscriptions.types";
 
 /**
  * Recommendation types of free filter lists that are shown with a "New"

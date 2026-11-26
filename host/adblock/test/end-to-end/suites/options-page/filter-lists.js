@@ -35,7 +35,6 @@ import {
   initOptionsFiltersTab,
   checkSubscriptionsState,
   clickFilterlist,
-  setAiSummariesRollout,
 } from "../../utils/page.js";
 import {
   defaultFilterLists,
@@ -50,14 +49,6 @@ async function setFilterListUrl(url) {
 }
 
 export default () => {
-  before(async function () {
-    // The AI search summaries option is only shown to users in the rollout
-    await setAiSummariesRollout(true);
-  });
-
-  after(async function () {
-    await setAiSummariesRollout(false);
-  });
   beforeEach(async function () {
     await initOptionsFiltersTab(getOptionsHandle());
   });

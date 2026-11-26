@@ -78,24 +78,10 @@ function replaceAnnoyances(subsList) {
   return subsList;
 }
 
-// Whether the "Hide AI search summaries" option is rolled out to the
-// current user, read before the lists are prepared
-let aiSummariesRolledOut = false;
-
-// The "Hide AI search summaries" row is hidden while the option is not
-// rolled out to the user. Users who already subscribed keep seeing it.
-function isHiddenAiSummariesList([adblockId, entry]) {
-  if (adblockId !== "ai_summaries" || entry.subscribed) {
-    return false;
-  }
-  return !aiSummariesRolledOut;
-}
-
 function cleanUpSubs(subs) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const subsWithoutPremium = subs.filter(([_, entry]) => !isPremiumFilterListURL(entry.url));
-  const subsWithoutHidden = subsWithoutPremium.filter((sub) => !isHiddenAiSummariesList(sub));
-  const subsWithoutAnnoyances = replaceAnnoyances(subsWithoutHidden);
+  const subsWithoutAnnoyances = replaceAnnoyances(subsWithoutPremium);
   return subsWithoutAnnoyances;
 }
 
@@ -1255,12 +1241,10 @@ async function initPremiumFiltersCTA() {
 
 $(async () => {
   // Retrieves list of filter lists from the background.
-  const [subs, experimentFlags] = await Promise.all([
+  const [subs] = await Promise.all([
     SubscriptionAdapter.getAllSubscriptionsMinusText(),
-    modulesAsGlobal.ewe.experiments.getFlags(),
     loadLanguageNames(),
   ]);
-  aiSummariesRolledOut = modulesAsGlobal.subscriptions.isAiSummariesRolledOut(experimentFlags);
   // Initialize page using subscriptions from the background.
   // Copy from update subscription list + setsubscriptionlist
   // Move highlighted filters to top of Other Filters section

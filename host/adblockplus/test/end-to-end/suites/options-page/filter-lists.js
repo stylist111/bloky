@@ -55,7 +55,6 @@ import {
   checkSubscriptionsState,
   changeLanguageFilterList,
   clickFLAndCheck,
-  setAiSummariesRollout,
   isFLInCorrectState
 } from "../../utils/page.js";
 import {
@@ -116,14 +115,6 @@ async function setFilterListUrl(url) {
 }
 
 export default () => {
-  before(async function () {
-    // The AI search summaries option is only shown to users in the rollout
-    await setAiSummariesRollout(true);
-  });
-
-  after(async function () {
-    await setAiSummariesRollout(false);
-  });
   beforeEach(async function () {
     await initOptionsAdvancedTab(getOptionsHandle());
   });

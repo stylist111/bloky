@@ -22,7 +22,6 @@ import {
   getDisplayedElement,
   isCheckboxPropertyEnabled,
   wait,
-  waitForNotDisplayed,
 } from "@eyeo/test-utils/driver";
 import { getOptionsHandle, getPendingLoggerCdpEventStats } from "@eyeo/test-utils/extension";
 import { beforeEachTasks } from "@eyeo/test-utils/hooks";
@@ -32,7 +31,6 @@ import {
   clickFilterlist,
   initOptionsFiltersTab,
   initPopupWithLocalPage,
-  setAiSummariesRollout,
 } from "../../utils/page.js";
 import { aiSummariesFilterList } from "../../utils/dataset.js";
 
@@ -117,8 +115,6 @@ export default () => {
     // The previous suite closes the options page, and suite-level hooks run
     // before the root beforeEach that would restore it
     await beforeEachTasks();
-    // The AI search summaries toggle is only shown to users in the rollout
-    await setAiSummariesRollout(true);
   });
 
   beforeEach(async function () {
@@ -127,7 +123,6 @@ export default () => {
 
   after(async function () {
     await ensureFilterListDisabled();
-    await setAiSummariesRollout(false);
   });
 
   it("shows the AI search summaries toggle off by default", async function () {
@@ -142,37 +137,6 @@ export default () => {
 
     const toggle = await getDisplayedElement(popupToggleSelector);
     expect(await toggle.getAttribute("data-is-checked")).toEqual(null);
-  });
-
-  it("hides the AI search summaries option outside the rollout", async function () {
-    await setAiSummariesRollout(false);
-
-    await initPopupWithLocalPage();
-    await waitForNotDisplayed(popupSectionSelector, { timeout: 3000 });
-    await initOptionsFiltersTab(getOptionsHandle());
-    await waitForNotDisplayed(`[name="${name}"]`);
-
-    await setAiSummariesRollout(true);
-  });
-
-  it("keeps the row for users who turned the list on outside the rollout", async function () {
-    await initOptionsFiltersTab(getOptionsHandle());
-    await clickFilterlist(name, checkboxSelector, true);
-    await checkSubscriptionsState([{ name, enabled: true, checkboxSelector }], {
-      timeout: 5000,
-      regexp: /updated|Subscribed|Fetching/,
-    });
-
-    // Leaving the rollout keeps the row, so the list can be turned off
-    await setAiSummariesRollout(false);
-    await initOptionsFiltersTab(getOptionsHandle());
-    expect(await isCheckboxPropertyEnabled(checkboxSelector)).toEqual(true);
-    await clickFilterlist(name, checkboxSelector, false);
-    await checkSubscriptionsState([{ name, enabled: false, checkboxSelector }], {
-      regexp: /Unsubscribed/,
-    });
-
-    await setAiSummariesRollout(true);
   });
 
   it("logs the telemetry events for the AI search summaries toggle", async function () {

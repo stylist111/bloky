@@ -28,5 +28,4 @@ declare namespace modulesAsGlobal {
   const messaging;
   const filters;
   const ewe;
-  const subscriptions;
 }

@@ -32,23 +32,18 @@ import {
 import {
   addLanguageFilterList,
   checkSubscriptionsState,
-  getElemTextSafe,
   getFLSelectors,
-  getLanguageFilterLists,
   initOptionsAdvancedTab,
   initOptionsGeneralTab,
   initPopupPage,
   initPopupWithLocalPage,
   isFLInCorrectState,
-  clickFLAndCheck,
-  setAiSummariesRollout
+  clickFLAndCheck
 } from "../utils/page.js";
 import { aiSummariesFilterList } from "../utils/dataset.js";
 
 const { name, title, popupTitle, popupContainerSelector, popupToggleSelector } =
   aiSummariesFilterList;
-const generalTabRowSelector = `#free-list-table li[aria-label="${name}"]`;
-const generalTabCheckboxSelector = `${generalTabRowSelector} button`;
 
 async function waitForToggleState(enabled) {
   await wait(
@@ -115,18 +110,12 @@ async function ensureFilterListDisabled() {
 }
 
 export default () => {
-  before(async function () {
-    // The AI search summaries option is only shown to users in the rollout
-    await setAiSummariesRollout(true);
-  });
-
   beforeEach(async function () {
     await ensureFilterListDisabled();
   });
 
   after(async function () {
     await ensureFilterListDisabled();
-    await setAiSummariesRollout(false);
   });
 
   it("shows the AI search summaries toggle off by default", async function () {
@@ -214,26 +203,6 @@ export default () => {
     await waitForNotDisplayed("#page-refresh");
   });
 
-  it("hides the AI search summaries option outside the rollout", async function () {
-    await setAiSummariesRollout(false);
-
-    await initPopupWithLocalPage();
-    await waitForNotDisplayed(popupContainerSelector);
-    await initOptionsGeneralTab(getOptionsHandle());
-    await waitForNotDisplayed(generalTabRowSelector);
-
-    // The list is not offered in the Advanced tab's built-in lists either
-    await initOptionsAdvancedTab(getOptionsHandle());
-    const builtInListElems = await getLanguageFilterLists(false);
-    const builtInLists = [];
-    for (const elem of builtInListElems) {
-      builtInLists.push(await getElemTextSafe(elem));
-    }
-    expect(builtInLists).not.toContainEqual(expect.stringContaining(title));
-
-    await setAiSummariesRollout(true);
-  });
-
   it("logs the telemetry events for the AI search summaries toggle", async function () {
     const counts = await getStableBehaviourCounts();
     let shown = counts[shownCountKey] ?? 0;
@@ -290,25 +259,5 @@ export default () => {
     await getDisplayedElement(popupToggleSelector, { timeout: 3000 });
     await waitForBehaviourCount(shownCountKey, (shown += 1));
     await waitForBehaviourCount(toggledCountKey, toggled);
-  });
-
-  it("keeps the option for users who turned the list on outside the rollout", async function () {
-    await initOptionsGeneralTab(getOptionsHandle());
-    await clickFLAndCheck(name, { enable: true });
-    await checkSubscriptionsState([{ name: title, enabled: true }], {
-      timeout: 5000,
-      regexp: /Just now|minutes ago|Updating/
-    });
-
-    // Leaving the rollout keeps the row, so the list can be turned off
-    await setAiSummariesRollout(false);
-    await initOptionsGeneralTab(getOptionsHandle());
-    expect(
-      await isCheckboxAttributeEnabled(generalTabCheckboxSelector)
-    ).toEqual(true);
-    await clickFLAndCheck(name, { enable: false });
-    expect(await isFLInCorrectState(title, { enable: true })).toEqual(false);
-
-    await setAiSummariesRollout(true);
   });
 };
