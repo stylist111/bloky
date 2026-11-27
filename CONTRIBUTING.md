@@ -66,8 +66,8 @@ We support browser versions according to the manifest.json file of the respectiv
 | Manifest | Browser             | AdBlock       | Adblock Plus  | webext SDK |
 | -------- | ------------------- | ------------- | ------------- | ---------- |
 | MV2      | Chrome              | not supported | not supported | 127.0      |
-| MV2      | Firefox             | 128.0         | 128.0         | 128.0      |
-| MV2      | Firefox for Android | not supported | 128.0         | 128.0      |
+| MV2      | Firefox             | 115.0         | 115.0         | 115.0      |
+| MV2      | Firefox for Android | not supported | 115.0         | 115.0      |
 | MV2      | Microsoft Edge      | 127.0         | 127.0         | 127.0      |
 | MV3      | Chrome              | 127.0         | 127.0         | 127.0      |
 | MV3      | Microsoft Edge      | 127.0         | 127.0         | 127.0      |

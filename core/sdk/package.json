@@ -58,7 +58,7 @@
   },
   "devDependencies": {
     "@eyeo/filterlists": "1.0.108",
-    "@eyeo/get-browser-binary": "0.26.0",
+    "@eyeo/get-browser-binary": "0.27.0",
     "@eyeo/snippets": "2.19.0",
     "@eyeo/test-utils": "*",
     "copy-webpack-plugin": "14.0.0",

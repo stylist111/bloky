@@ -1,5 +1,7 @@
 # Unreleased
 
+- Restored support for Firefox 115 ESR, which Mozilla still supports on older
+  operating systems. Firefox for Android is supported from the same version.
 - On installs that get EasyList and language filter lists separately,
   subscribing to a language filter list that includes EasyList (for example
   "EasyList Germany+EasyList"), through a link on a website or by entering its

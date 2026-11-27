@@ -91,7 +91,7 @@ the following versions:
 Manifest V2:
 
 * Chromium 127 and latest
-* Firefox 128 and latest
+* Firefox 115 and latest
 * Edge latest
 
 Chromium 129 and newer do not support MV2 web extensions, so version "128.0.6613.0"

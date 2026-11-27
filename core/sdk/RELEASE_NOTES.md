@@ -1,5 +1,7 @@
 # Unreleased
 
+- Restored support for Firefox 115 ESR, which Mozilla still supports on older
+  operating systems.
 - Fixed filters that were disabled and enabled again losing their filter
   lists and metadata (Manifest V3). Such a filter could show up as the user's
   own filter, stay in use after its filter list was removed, or make its

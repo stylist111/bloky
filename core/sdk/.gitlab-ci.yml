@@ -21,7 +21,7 @@ variables:
   npm_config_prefer_offline: "true"
   # Oldest supported versions
   OLDEST_CHROMIUM_MV3_VERSION: "127.0.6533.0"
-  OLDEST_FIREFOX_VERSION: "128.0"
+  OLDEST_FIREFOX_VERSION: "115.0"
 
 # Pipeline rules
 workflow:

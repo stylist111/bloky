@@ -224,7 +224,7 @@ comp:MV2:firefox:latest:
 comp:MV2:firefox:oldest:
   extends: .compliance
   variables:
-    BROWSER: firefox 128.0
+    BROWSER: firefox 115.0
     EXTENSION: adblock-firefox-*-mv2.xpi
 
 ################################################################################
