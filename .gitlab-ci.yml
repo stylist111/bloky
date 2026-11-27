@@ -511,6 +511,47 @@ upload_firefox_add_ons:
     - node tools/release/stores/firefox/upload.js "$HOST" "$VERSION"
 
 ################################################################################
+# Chrome Web Store metrics
+################################################################################
+
+# Reads the last days of Chrome Web Store metrics and the rating summary for
+# one host. Runs from its own pipeline schedule, which sets
+# CHROME_WEB_STORE_METRICS and has to be owned by a maintainer. See
+# docs/GITLAB_RELEASES.md.
+chrome_web_store_metrics:
+  stage: root
+  cache: []
+  interruptible: false
+  needs: []
+  rules:
+    - !reference [.only-run-on-chrome-web-store-metrics-trigger, rules]
+  # Protected, so the job only starts for users who may deploy to it. Google
+  # only accepts ID tokens of jobs in this environment.
+  environment:
+    name: chrome-web-store-metrics
+  id_tokens:
+    GCP_ID_TOKEN:
+      aud: https://iam.googleapis.com/projects/15970330933/locations/global/workloadIdentityPools/gitlab-cws-metrics/providers/gitlab-com
+  variables:
+    GCP_PROJECT_NUMBER: "15970330933"
+    GCP_WORKLOAD_IDENTITY_POOL_ID: gitlab-cws-metrics
+    GCP_WORKLOAD_IDENTITY_PROVIDER_ID: gitlab-com
+    # Bucket in the eyeo-data project, and the only account that may write to
+    # it. The release accounts are only used to read from the store.
+    CHROME_WEB_STORE_METRICS_BUCKET: eyeo-data-chromewebstore
+    CHROME_WEB_STORE_METRICS_WRITER: cws-metrics-writer@eyeo-extensions.iam.gserviceaccount.com
+  parallel:
+    matrix:
+      - HOST: [adblock, adblockplus]
+  script:
+    # Google can still correct the numbers of recent days, so every run reads
+    # the last 7 days again. A schedule can set CHROME_WEB_STORE_METRICS_DAYS
+    # for one run to fill in older days. The files go straight to the bucket
+    # and are not kept as artifacts, because this repository and its
+    # pipelines are public.
+    - node tools/release/stores/chrome/metrics.js "$HOST" --days "${CHROME_WEB_STORE_METRICS_DAYS:-7}" --bucket "$CHROME_WEB_STORE_METRICS_BUCKET"
+
+################################################################################
 # Overrides for jobs from included templates
 ################################################################################
 

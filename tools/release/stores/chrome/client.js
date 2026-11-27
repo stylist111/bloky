@@ -26,6 +26,9 @@ import { pollUntil } from "../lib/poll.js";
 
 const API_ROOT = "https://chromewebstore.googleapis.com";
 
+// Largest page the store returns
+const METRICS_PAGE_SIZE = 1000;
+
 /**
  * States of a package upload.
  *
@@ -64,6 +67,40 @@ export const UploadState = Object.freeze({
  * @property {(pkg: Blob) => Promise<UploadResponse>} upload
  * @property {(pkg: Blob, pollOptions?: import("../lib/poll.js").PollOptions) => Promise<UploadResponse>} uploadAndWait
  * @property {() => Promise<PublishResponse>} publish
+ * @property {(query: MetricsQuery) => Promise<MetricRow[]>} queryMetrics
+ * @property {() => Promise<RatingSummary>} getRatingSummary
+ */
+
+/**
+ * @typedef {object} MetricsQuery
+ * @property {string[]} metrics Metrics to return, e.g. `["installs"]`.
+ * @property {string} [dimension] Dimension to split by, e.g. `country`. The
+ *   store accepts one per query. Leave out for totals.
+ * @property {string} firstDate First day, inclusive, as `YYYY-MM-DD`.
+ * @property {string} lastDate Last day, inclusive, as `YYYY-MM-DD`.
+ */
+
+/**
+ * @typedef {object} MetricRow
+ * @property {{year: number, month: number, day: number}} date Day of the
+ *   record.
+ * @property {string[]} [dimensionValues] Value of the dimension, if any.
+ * @property {{metric: string, value?: string, uniqueUserCount?: string}[]}
+ *   metricValues One entry per requested metric. Counts are int64 strings.
+ */
+
+/**
+ * @typedef {object} RatingSummary
+ * @property {string} name Resource name.
+ * @property {number} rating Rating shown on the store page, from 1 to 5.
+ * @property {string} ratingCount Number of ratings.
+ * @property {string} nonEmptyReviewCount Number of ratings with a review
+ *   text.
+ * @property {string} oneStarRatingCount Number of one-star ratings.
+ * @property {string} twoStarRatingCount Number of two-star ratings.
+ * @property {string} threeStarRatingCount Number of three-star ratings.
+ * @property {string} fourStarRatingCount Number of four-star ratings.
+ * @property {string} fiveStarRatingCount Number of five-star ratings.
  */
 
 /**
@@ -73,8 +110,9 @@ export const UploadState = Object.freeze({
  * `publish()` submits the draft for review.
  *
  * @param {object & import("../lib/http.js").HttpOptions} options
- * @param {string} options.accessToken Access token with the
- *   `chromewebstore` scope, from `generateServiceAccountToken()`.
+ * @param {string} options.accessToken Access token from
+ *   `generateServiceAccountToken()`, with the `chromewebstore` scope, or
+ *   the read-only scope if only metrics and ratings are read.
  * @param {string} options.publisherId Publisher ID from the developer
  *   dashboard.
  * @param {string} options.itemId Extension ID, e.g.
@@ -217,7 +255,97 @@ export function createChromeWebStoreClient(options) {
     return result;
   }
 
-  return Object.freeze({ upload, uploadAndWait, publish });
+  /**
+   * Reads the item's daily metrics, following every page of the result.
+   *
+   * @see https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/queryMetrics
+   *
+   * @param {MetricsQuery} query What to read.
+   * @returns {Promise<MetricRow[]>} One row per day and dimension value.
+   * @throws {TypeError} If a query option is missing or a date isn't
+   *   `YYYY-MM-DD`.
+   * @throws {import("../lib/errors.js").HttpError} If the store rejects the
+   *   query.
+   * @throws {StoreOperationError} With code `UNKNOWN` if the store returns
+   *   the same page token twice, which would never end.
+   */
+  async function queryMetrics(query) {
+    requireOptions(query, ["metrics", "firstDate", "lastDate"], "queryMetrics");
+    const { metrics, dimension, firstDate, lastDate } = query;
+
+    const params = new URLSearchParams();
+    for (const metric of metrics) {
+      params.append("metrics", metric);
+    }
+    if (dimension) {
+      params.append("dimensions", dimension);
+    }
+    appendDate(params, "timeSpec.firstDate", firstDate);
+    appendDate(params, "timeSpec.lastDate", lastDate);
+    params.set("pageSize", String(METRICS_PAGE_SIZE));
+
+    const rows = [];
+    const seenTokens = new Set();
+    for (;;) {
+      const response = await request(
+        `${API_ROOT}/v2/${name}:queryMetrics?${params}`,
+        { ...httpOptions, headers: authorization },
+      );
+      const page = await readJson(response);
+      rows.push(...(page?.metricRows ?? []));
+
+      const token = page?.nextPageToken;
+      if (!token) {
+        return rows;
+      }
+      if (seenTokens.has(token)) {
+        throw new StoreOperationError({
+          store: "chrome-web-store",
+          code: "UNKNOWN",
+          message: `Metrics for item ${itemId} returned the same page twice`,
+          details: { token },
+        });
+      }
+      seenTokens.add(token);
+      params.set("pageToken", token);
+    }
+  }
+
+  /**
+   * Reads the item's current rating and how many ratings it has per star.
+   *
+   * @see https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/getRatingSummary
+   *
+   * @returns {Promise<RatingSummary>} The rating summary.
+   * @throws {import("../lib/errors.js").HttpError} If the store rejects the
+   *   request.
+   */
+  async function getRatingSummary() {
+    const response = await request(`${API_ROOT}/v2/${name}/ratingSummary`, {
+      ...httpOptions,
+      headers: authorization,
+    });
+    return readJson(response);
+  }
+
+  return Object.freeze({
+    upload,
+    uploadAndWait,
+    publish,
+    queryMetrics,
+    getRatingSummary,
+  });
+}
+
+function appendDate(params, field, date) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+  if (!match) {
+    throw new TypeError(`queryMetrics: ${date} is not a YYYY-MM-DD date`);
+  }
+  const [, year, month, day] = match;
+  params.set(`${field}.year`, String(Number(year)));
+  params.set(`${field}.month`, String(Number(month)));
+  params.set(`${field}.day`, String(Number(day)));
 }
 
 function uploadFailed(itemId, state, details) {

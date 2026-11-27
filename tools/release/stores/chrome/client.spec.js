@@ -207,3 +207,138 @@ describe("publish", () => {
     }
   });
 });
+
+describe("queryMetrics", () => {
+  const QUERY = {
+    metrics: ["installs", "uninstalls"],
+    dimension: "country",
+    firstDate: "2026-11-01",
+    lastDate: "2026-11-07",
+  };
+
+  function metricRow(day, country, installs) {
+    return {
+      date: { year: 2026, month: 11, day },
+      dimensionValues: [country],
+      metricValues: [{ metric: "installs", value: String(installs) }],
+    };
+  }
+
+  it("asks for the metrics, dimension and date range", async () => {
+    const { client, fetchImpl } = createClient([
+      jsonResponse({ metricRows: [metricRow(1, "DE", 12)] }),
+    ]);
+
+    const rows = await client.queryMetrics(QUERY);
+
+    expect(rows).toEqual([metricRow(1, "DE", 12)]);
+    const [call] = fetchImpl.calls;
+    const requested = new URL(call.url);
+    expect(requested.origin + requested.pathname).toBe(
+      `${ITEM_URL}:queryMetrics`,
+    );
+    expect(requested.searchParams.getAll("metrics")).toEqual([
+      "installs",
+      "uninstalls",
+    ]);
+    expect(requested.searchParams.getAll("dimensions")).toEqual(["country"]);
+    expect(Object.fromEntries(requested.searchParams)).toMatchObject({
+      "timeSpec.firstDate.year": "2026",
+      "timeSpec.firstDate.month": "11",
+      "timeSpec.firstDate.day": "1",
+      "timeSpec.lastDate.year": "2026",
+      "timeSpec.lastDate.month": "11",
+      "timeSpec.lastDate.day": "7",
+      pageSize: "1000",
+    });
+    expect(call.method).toBe("GET");
+    expect(call.headers).toEqual({ Authorization: "Bearer cws-token" });
+  });
+
+  it("leaves out the dimension for totals", async () => {
+    const { client, fetchImpl } = createClient([jsonResponse({})]);
+
+    const rows = await client.queryMetrics({ ...QUERY, dimension: undefined });
+
+    expect(rows).toEqual([]);
+    expect(new URL(fetchImpl.calls[0].url).searchParams.has("dimensions")).toBe(
+      false,
+    );
+  });
+
+  it("follows the page tokens until none is left", async () => {
+    const { client, fetchImpl } = createClient([
+      jsonResponse({
+        metricRows: [metricRow(1, "DE", 12)],
+        nextPageToken: "page-2",
+      }),
+      jsonResponse({
+        metricRows: [metricRow(1, "FR", 7)],
+        nextPageToken: "page-3",
+      }),
+      jsonResponse({ metricRows: [metricRow(2, "DE", 9)] }),
+    ]);
+
+    const rows = await client.queryMetrics(QUERY);
+
+    expect(rows).toEqual([
+      metricRow(1, "DE", 12),
+      metricRow(1, "FR", 7),
+      metricRow(2, "DE", 9),
+    ]);
+    expect(
+      fetchImpl.calls.map((call) =>
+        new URL(call.url).searchParams.get("pageToken"),
+      ),
+    ).toEqual([null, "page-2", "page-3"]);
+  });
+
+  it("stops when the store returns the same page token twice", async () => {
+    const { client, fetchImpl } = createClient([
+      jsonResponse({ metricRows: [], nextPageToken: "page-2" }),
+      jsonResponse({ metricRows: [], nextPageToken: "page-2" }),
+    ]);
+
+    const error = await client.queryMetrics(QUERY).catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(StoreOperationError);
+    expect(error).toMatchObject({ store: "chrome-web-store", code: "UNKNOWN" });
+    expect(fetchImpl.calls).toHaveLength(2);
+  });
+
+  it("rejects a date that isn't YYYY-MM-DD", async () => {
+    const { client, fetchImpl } = createClient([]);
+
+    await expect(
+      client.queryMetrics({ ...QUERY, firstDate: "1 Nov 2026" }),
+    ).rejects.toThrow("1 Nov 2026 is not a YYYY-MM-DD date");
+    expect(fetchImpl.calls).toHaveLength(0);
+  });
+
+  it("requires metrics and a date range", async () => {
+    const { client } = createClient([]);
+
+    await expect(
+      client.queryMetrics({ metrics: ["installs"] }),
+    ).rejects.toThrow("missing required option(s): firstDate, lastDate");
+  });
+});
+
+describe("getRatingSummary", () => {
+  it("reads the item's rating summary", async () => {
+    const summary = {
+      name: `${NAME}/ratingSummary`,
+      rating: 4.5,
+      ratingCount: "1000",
+    };
+    const { client, fetchImpl } = createClient([jsonResponse(summary)]);
+
+    const result = await client.getRatingSummary();
+
+    expect(result).toEqual(summary);
+    const [call] = fetchImpl.calls;
+    expect(call.url).toBe(`${ITEM_URL}/ratingSummary`);
+    expect(call.method).toBe("GET");
+    expect(call.headers).toEqual({ Authorization: "Bearer cws-token" });
+  });
+});

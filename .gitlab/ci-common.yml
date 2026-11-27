@@ -24,9 +24,17 @@ variables:
       when: on_success
     - when: never
 
+# Set by the pipeline schedule that reads the Chrome Web Store metrics. The
+# job only gets Google credentials in a scheduled pipeline on main.
+.only-run-on-chrome-web-store-metrics-trigger:
+  rules:
+    - if: $CHROME_WEB_STORE_METRICS == "true" && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == "main"
+      when: on_success
+    - when: never
+
 .never-run-on-bot-trigger:
   rules:
-    - if: $UPDATE_RULES == "true" || $PREPARE_RELEASE == "true"
+    - if: $UPDATE_RULES == "true" || $PREPARE_RELEASE == "true" || $CHROME_WEB_STORE_METRICS == "true"
       when: never
 
 .never-run-on-release-branch:

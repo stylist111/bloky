@@ -38,12 +38,22 @@ export const CLOUD_PLATFORM_SCOPE =
   "https://www.googleapis.com/auth/cloud-platform";
 
 /**
- * Scope required by every Chrome Web Store API method.
+ * Scope that allows every Chrome Web Store API method, including uploading
+ * and publishing.
  *
  * @see https://developer.chrome.com/docs/webstore/service-accounts
  */
 export const CHROME_WEB_STORE_SCOPE =
   "https://www.googleapis.com/auth/chromewebstore";
+
+/**
+ * Read-only Chrome Web Store scope. Enough for the methods that only read,
+ * such as `queryMetrics`, and can't upload or publish.
+ *
+ * @see https://developer.chrome.com/docs/webstore/using-api
+ */
+export const CHROME_WEB_STORE_READONLY_SCOPE =
+  "https://www.googleapis.com/auth/chromewebstore.readonly";
 
 const STS_TOKEN_URL = "https://sts.googleapis.com/v1/token";
 const IAM_CREDENTIALS_URL = "https://iamcredentials.googleapis.com/v1";
