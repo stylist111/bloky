@@ -15,4 +15,24 @@
  * along with EWE.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-export let filterNotifier = {};
+const listeners = new Map();
+
+export const filterNotifier = {
+  on(name, listener) {
+    listeners.set(name, [...(listeners.get(name) || []), listener]);
+  },
+  off(name, listener) {
+    listeners.set(
+      name, (listeners.get(name) || []).filter(each => each !== listener));
+  },
+  emit(name, ...args) {
+    for (const listener of listeners.get(name) || []) {
+      listener(...args);
+    }
+  }
+};
+
+// Exposed so that tests can emit the notifications that the module under
+// test listens to.
+// eslint-disable-next-line no-undef
+global.filterNotifier = filterNotifier;

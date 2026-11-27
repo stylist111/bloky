@@ -17,10 +17,8 @@
  */
 
 import { expect } from "expect";
-import { By } from "selenium-webdriver";
 
 import {
-  getDisplayedElement,
   isCheckboxPropertyEnabled,
   waitForNotDisplayed,
   clickOnDisplayedElement,
@@ -50,7 +48,11 @@ import {
   checkSubscriptionsState,
   changePremiumFLStatus,
 } from "../utils/page.js";
-import { defaultFilterLists, premiumFilterLists, languageFilterLists } from "../utils/dataset.js";
+import {
+  defaultFilterLists,
+  premiumFilterLists,
+  languageOnlyFilterLists,
+} from "../utils/dataset.js";
 
 export default () => {
   it("keeps settings after upgrade", async function () {
@@ -81,8 +83,16 @@ export default () => {
       "Counter on the extension icon is still on",
     );
 
-    // switch existing default states for lists: acceptable ads, easyList
+    // subscribe to the German filter list before EasyList is turned off below,
+    // since subscribing turns EasyList back on, as the list requires it
     await initOptionsFiltersTab(getOptionsHandle());
+    const langList = languageOnlyFilterLists.find((list) => list.text === "Deutsch");
+    await clickOnDisplayedElement(`#language_select > option[value="${langList.name}"]`);
+    await checkSubscriptionsState([{ ...langList, enabled: true }], {
+      regexp: /updated|Subscribed|browser limitations/,
+    });
+
+    // switch existing default states for lists: acceptable ads, easyList
     const defaultFLSubset = defaultFilterLists.filter((list) =>
       ["acceptable_ads", "easylist"].includes(list.name),
     );
@@ -97,31 +107,6 @@ export default () => {
       });
     }
 
-    // note: we need easylist to be off, otherwise there is no enough space for all the filters (MV3)
-    // subscribe to German + English filterlist
-    // The released version that is upgraded from may still identify language
-    // filter lists by their AdBlock ID (e.g. "easylist_plus_german") instead of
-    // their filter list ID (LOVEAB-100), so the option is looked up by either of them
-    const langList = languageFilterLists.find((list) => list.text === "Deutsch + EasyList");
-    await getDisplayedElement("#language_select");
-    const langOption = await driver.findElement(
-      By.css(
-        `#language_select > option[value="${langList.name}"], ` +
-          '#language_select > option[value="easylist_plus_german"]',
-      ),
-    );
-    const langListIdBeforeUpgrade = await langOption.getAttribute("value");
-    await langOption.click();
-    await checkSubscriptionsState(
-      [
-        {
-          name: langListIdBeforeUpgrade,
-          checkboxSelector: `[data-testid="filters_${langListIdBeforeUpgrade}"]`,
-          enabled: true,
-        },
-      ],
-      { regexp: /updated|Subscribed|browser limitations/ },
-    );
     // Add custom filter. Needs to be added before blocking ads
     await initOptionsCustomizeTab(getOptionsHandle());
 
@@ -165,7 +150,7 @@ export default () => {
       "Counter on the extension icon is still off",
     );
 
-    // check if German + English filterlist is still subscribed
+    // check if the German filter list is still subscribed
     await initOptionsFiltersTab(getOptionsHandle());
     await clickOnDisplayedElement(`span:has(> ${langList.checkboxSelector})`);
     await waitForNotDisplayed(`span:has(> ${langList.checkboxSelector})`);

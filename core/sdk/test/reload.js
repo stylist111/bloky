@@ -21,7 +21,8 @@ import browser from "webextension-polyfill";
 import {Page, isMV3, isFirefox, waitForHighlightedStyle,
         isIncognito, waitForSubscriptionToBeSynchronized}
   from "./utils.js";
-import {subTestCustom1} from "./fixtures/subscriptions.js";
+import {subTestCustom1, subEasylistLive, subEasylistGermanyLive,
+        subEasylistPlusGermanyLive} from "./fixtures/subscriptions.js";
 import {wait} from "./polling.js";
 import {addFilter, EWE} from "./messaging.js";
 import {reloadExtension} from "./mocha/mocha-runner.js";
@@ -51,6 +52,8 @@ const CONTENT_FILTER = {
 };
 const IMAGE_FILTER_TEXT = "/image.png^$image";
 const BLOCKING_FILTER_TEXT = "/blocking.png^$image";
+const LEDGER_KEY = "ewe:subscriptionLedger";
+const MIGRATION_FLAG = "language-only-filter-lists-migration";
 
 let start = new URLSearchParams(document.location.search).get("start");
 let phase = start ? "preparation" : "check";
@@ -70,6 +73,66 @@ describe(`Reload (${phase})`, function() {
 
     await browser.storage.local.remove("reload-test-running");
     await browser.storage.local.remove("search");
+  });
+
+  it("migrates a combined list to the language-only lists when starting with the migration turned on [mv3-only]", async function() {
+    this.timeout(30000);
+    const combined = subEasylistPlusGermanyLive;
+    const parts = [subEasylistLive, subEasylistGermanyLive];
+    const isAdded = async url => (await EWE.subscriptions.getSubscriptions())
+      .some(subscription => subscription.url == url);
+
+    if (start) {
+      // Turning the migration on replaces the combined list straight away on
+      // an installation that addDefaults() set up, whether or not this one is
+      // new. The combined list can only be added before that, since add()
+      // adds the lists it includes afterwards.
+      await EWE.testing._setPrefs("language_only_filter_lists", null);
+      await EWE.subscriptions.add(combined.url);
+      await EWE.testing._setPrefs("language_only_filter_lists", "default");
+      await EWE.experiments.overrideFlag(MIGRATION_FLAG, true);
+      await wait(async() => !await isAdded(combined.url), 10000,
+                 "The combined list wasn't replaced");
+
+      // Puts it back for the next start, like on an installation that the
+      // migration hasn't switched over yet
+      for (const {url} of parts) {
+        await EWE.subscriptions.remove(url);
+      }
+      await EWE.testing._setPrefs("language_only_filter_lists", null);
+      await EWE.subscriptions.add(combined.url);
+      await EWE.debugging.ensureEverythingHasSaved();
+      return;
+    }
+
+    try {
+      // The migration runs in the background of starting up
+      await wait(async() => !await isAdded(combined.url), 10000,
+                 "The combined list wasn't replaced on start");
+      const subs = await EWE.subscriptions.getSubscriptions();
+      for (const {url} of parts) {
+        expect(subs).toContainEqual(
+          expect.objectContaining({url, enabled: true}));
+      }
+
+      const {[LEDGER_KEY]: ledger} =
+        await browser.storage.local.get(LEDGER_KEY);
+      expect(ledger).toEqual(expect.objectContaining({
+        [combined.url]:
+          {state: "removed", reason: "migration", ts: expect.any(Number)}
+      }));
+      expect(await EWE.testing._getPrefs("language_only_filter_lists"))
+        .toEqual("migration");
+    }
+    finally {
+      await EWE.testing._setPrefs("language_only_filter_lists", null);
+      await EWE.experiments.clearFlagOverride(MIGRATION_FLAG);
+      for (const {url} of [combined, ...parts]) {
+        if (await isAdded(url)) {
+          await EWE.subscriptions.remove(url);
+        }
+      }
+    }
   });
 
   it("persists filter storage data", async function() {

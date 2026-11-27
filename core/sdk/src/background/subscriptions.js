@@ -92,8 +92,9 @@ function convertSubscription(subscription) {
 
 function convertRecommendation({id, languages, title, includes, requires, type,
                                 url, mv2URL}) {
-  // Language-only lists are hidden until addDefaults() has picked EasyList
-  // plus language-only lists, and the lists that combine others from then on.
+  // Language-only lists are hidden until addDefaults(), or the migration away
+  // from the lists that combine others, has picked EasyList plus
+  // language-only lists, and the lists that combine others from then on.
   // Only `ads` lists, since others combine or require lists too, e.g. the
   // premium Distraction Control list.
   const otherLanguageListIds =
@@ -109,7 +110,12 @@ function convertRecommendation({id, languages, title, includes, requires, type,
   return {id, languages, title, requires, type, url, mv2URL, hidden};
 }
 
-function getSubscription(url) {
+/**
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @returns {?Subscription} The added subscription, if there is one.
+ */
+export function getSubscription(url) {
   let subscription = Subscription.fromURL(url);
 
   if (filterEngine.filterStorage.hasSubscription(subscription) &&
@@ -188,8 +194,9 @@ function withRequiredSubscriptions(subscriptions) {
 
 /**
  * Finds the bundled subscriptions that a subscription requires, directly or
- * indirectly, once `addDefaults()` has picked EasyList plus language-only
- * lists for the installation.
+ * indirectly, once `addDefaults()`, or the migration away from the lists
+ * that combine others, has picked EasyList plus language-only lists for the
+ * installation.
  * @param {string} url The URL of the subscription.
  * @returns {Array<Recommendation>} The required subscriptions, each before
  *   the ones that require it. Empty for other installations, and for
@@ -328,7 +335,12 @@ export function getDefaultSubscriptions(uiLanguage) {
           hasCurrentLang, hasDefaultLang};
 }
 
-function shouldAddDefaultSubscriptions() {
+/**
+ * @ignore
+ * @returns {boolean} Whether the installation has no subscriptions that
+ *   would keep `addDefaults()` from adding the default ones.
+ */
+export function shouldAddDefaultSubscriptions() {
   let {filterStorage} = filterEngine;
   for (let subscription of filterStorage.subscriptions()) {
     if (browser.declarativeNetRequest) {
@@ -414,19 +426,24 @@ async function enableRuleset(rulesetId) {
   }
 }
 
+/**
+ * Turns a static ruleset off, keeping the changes that diff updates made to
+ * it.
+ * @ignore
+ * @param {string} rulesetId The ID of the ruleset.
+ */
+export async function disableStaticRuleset(rulesetId) {
+  // Don't disable already disabled ruleset (causes error in Safari)
+  const enabledRulesetIds =
+    await browser.declarativeNetRequest.getEnabledRulesets();
+  if (enabledRulesetIds.includes(rulesetId)) {
+    await updateEnabledRulesets(enabledRulesetIds, [], [rulesetId]);
+  }
+}
+
 async function disableRuleset(rulesetId) {
   if (browser.declarativeNetRequest && rulesetExistsInManifest(rulesetId)) {
-    // Don't disable already disabled ruleset (causes error in Safari)
-    let enabledRulesetIds =
-      await browser.declarativeNetRequest.getEnabledRulesets();
-    if (enabledRulesetIds.includes(rulesetId)) {
-      await updateEnabledRulesets(
-        enabledRulesetIds,
-        [],
-        [rulesetId]
-      );
-    }
-
+    await disableStaticRuleset(rulesetId);
     await disableDynamicRules(rulesetId);
 
     if (!isSafari()) {
@@ -453,7 +470,14 @@ export async function validate(bundledSubscriptions,
     bundledSubscriptions, bundledSubscriptionsPath);
 }
 
-async function remove(url, {reason} = {}) {
+/**
+ * Removes a subscription, without the subscriptions it requires.
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @param {Object} [options]
+ * @param {string} [options.reason] Why it's removed.
+ */
+export async function remove(url, {reason} = {}) {
   let subscription = getSubscription(url);
 
   if (!subscription) {
@@ -625,7 +649,13 @@ export function isSynchronizing(url) {
   return filterEngine.filterStorage.synchronizer.isExecuting(url);
 }
 
-async function add(url, properties = {}) {
+/**
+ * Adds a subscription, without the subscriptions it requires.
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @param {Object} [properties] Set on the new subscription, see `add()`.
+ */
+export async function add(url, properties = {}) {
   if (!Subscription.isValidURL(url)) {
     throw new Error(`Invalid subscription URL provided: ${url}`);
   }
@@ -724,10 +754,16 @@ async function addIncludedSubscriptions(urls, reason) {
   throwErrors(errors);
 }
 
-// Only the public add() and enable() bring the required subscriptions. The
-// code that restores or migrates subscriptions calls the internal functions
-// instead, to keep their recorded state.
-async function addWithRequiredSubscriptions(url, properties = {}) {
+/**
+ * The public `add()`. Only it and the public `enable()` bring the required
+ * subscriptions. Restoring subscriptions from the ledger and moving them to
+ * Manifest V3 call the internal functions instead, to keep their recorded
+ * state.
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @param {Object} [properties] See `add()`.
+ */
+export async function addWithRequiredSubscriptions(url, properties = {}) {
   const includedURLs = getIncludedSubscriptionURLs(url);
   if (includedURLs.length > 0) {
     await addIncludedSubscriptions(includedURLs, properties.reason);
@@ -752,7 +788,14 @@ async function addWithRequiredSubscriptions(url, properties = {}) {
   throwErrors(errors);
 }
 
-async function enable(url, {reason} = {}) {
+/**
+ * Enables a subscription, without the subscriptions it requires.
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @param {Object} [options]
+ * @param {string} [options.reason] Why it's enabled.
+ */
+export async function enable(url, {reason} = {}) {
   const subscription = getSubscription(url);
 
   if (!subscription) {
@@ -795,7 +838,14 @@ async function enableWithRequiredSubscriptions(url, options = {}) {
   throwErrors(errors);
 }
 
-async function disable(url, {reason} = {}) {
+/**
+ * Disables a subscription.
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @param {Object} [options]
+ * @param {string} [options.reason] Why it's disabled.
+ */
+export async function disable(url, {reason} = {}) {
   let subscription = getSubscription(url);
 
   if (!subscription) {
@@ -872,7 +922,12 @@ export async function migrate() {
   }
 }
 
-function throwErrors(errors) {
+/**
+ * Throws the given errors, one on its own, several together.
+ * @ignore
+ * @param {Array<Error>} errors The errors.
+ */
+export function throwErrors(errors) {
   if (errors.length === 1) {
     throw errors[0];
   }
@@ -1087,7 +1142,8 @@ export default {
   /**
    * Creates a new subscription from a given URL. The subscription also gets
    * synchronised if it had not been previously downloaded.
-   * Once `addDefaults()` has picked EasyList plus language-only lists for the
+   * Once `addDefaults()`, or the migration away from the lists that combine
+   * others, has picked EasyList plus language-only lists for the
    * installation (also when that's EasyList alone), adding a bundled
    * subscription that isn't added yet first handles the bundled subscriptions
    * that it `requires`, directly or indirectly: the missing ones are added,
@@ -1260,7 +1316,8 @@ export default {
 
   /**
    * Enables a previously disabled subscription. Has no effect otherwise.
-   * Once `addDefaults()` has picked EasyList plus language-only lists for the
+   * Once `addDefaults()`, or the migration away from the lists that combine
+   * others, has picked EasyList plus language-only lists for the
    * installation (also when that's EasyList alone), enabling a disabled
    * bundled subscription first handles the bundled subscriptions that it
    * `requires`, like `add()` does. If one of them fails, the subscription is
@@ -1443,7 +1500,8 @@ export default {
    *                            for MV2 in plain text (Manifest V3 only).
    * @property {boolean} hidden True if the subscription shouldn't be offered
    *   to users, because it belongs to the other way of picking language lists
-   *   than the one this installation uses. Until `addDefaults()` has picked
+   *   than the one this installation uses. Until `addDefaults()`, or the
+   *   migration away from the lists that combine others, has picked
    *   EasyList plus language-only lists for the installation (also when
    *   that's EasyList alone), those language-only lists (`ads` lists that
    *   `requires` others) are hidden. From then on, the `ads` lists that
@@ -1463,10 +1521,11 @@ export default {
   /**
    * Returns the URLs of the lists that a combined list such as
    * "EasyList Germany+EasyList" includes, which `add()` adds in its place if
-   * they're missing, once `addDefaults()` has picked EasyList plus
-   * language-only lists for the installation. This keeps working once the
-   * combined lists are no longer bundled, for admin policies. Call it once
-   * `EWE.start()` has resolved.
+   * they're missing, once `addDefaults()`, or the migration away from the
+   * lists that combine others, has picked EasyList plus language-only lists
+   * for the installation. This keeps working once the combined lists are no
+   * longer bundled, for admin policies. Call it once `EWE.start()` has
+   * resolved.
    * @param {string} url The URL of the list, on either manifest version.
    * @return {Array<string>} The URLs, for the manifest version in use. Empty
    *   if `add()` adds the list itself.

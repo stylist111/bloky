@@ -1,5 +1,20 @@
 # Unreleased
 
+- Existing installations are now migrated from combined "+EasyList" filter
+  lists to EasyList plus language-only filter lists once the
+  `language-only-filter-lists-migration` experiment flag is `true`. First
+  `language_only_filter_lists` becomes `migration`, unless it was already
+  set, so that the combined filter lists are no longer offered. From then on,
+  the installation is treated like one for which
+  `subscriptions.addDefaults()` picked EasyList plus language-only filter
+  lists, see Breaking Changes. Then each
+  combined filter list is replaced by the filter lists it includes, so that
+  the same filters stay enabled. For a disabled one, the missing ones are
+  added disabled. For an enabled one, they are all enabled, and on Manifest V2
+  it's removed once they have been downloaded. One that can't be replaced yet
+  is kept and retried when the SDK starts or the experiment flags change,
+  while the flag is still `true`. It runs in the background, so `start()`
+  doesn't wait for it.
 - Restored support for Firefox 115 ESR, which Mozilla still supports on older
   operating systems.
 - Fixed filters that were disabled and enabled again losing their filter
@@ -77,7 +92,8 @@
   lists picked as EasyList plus language-only filter lists, instead of
   combined "+EasyList" filter lists, as a subscription ledger reason such as
   `default`. It's `undefined` for installations whose default filter lists
-  were picked before that.
+  were picked before that, until the migration switches them over, which
+  reports `migration`.
 
 ## Breaking Changes
 
@@ -102,8 +118,8 @@
   already enabled are left as they are. If one of them fails, the filter list
   itself is still added or enabled, and the errors are thrown afterwards.
   Integrators that add or enable such a list for these installations now get
-  its required lists too. Restoring subscriptions from the ledger and
-  migrating them keep their recorded state instead.
+  its required lists too. Restoring subscriptions from the ledger and moving
+  them to Manifest V3 keep their recorded state instead.
 - `subscriptions.addDefaults()` no longer picks filter lists that combine
   other lists (those with `includes`, such as "EasyList Germany+EasyList").
   Instead, each language list it picks brings the bundled lists it `requires`,

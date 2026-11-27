@@ -1,5 +1,14 @@
 # Unreleased
 
+- Existing installs can now be switched over to the language filter lists
+  without EasyList, like new installs. This is rolled out gradually. All
+  switched installs are offered those filter lists from then on. While
+  EasyList is turned off, the settings page shows them a notice with a
+  button that turns it back on. A language filter list that includes
+  EasyList (for example "EasyList Germany+EasyList") is replaced by EasyList
+  plus the language filter list without it (for example "EasyList Germany").
+  If it was turned off, the filter lists added in its place are turned off
+  too. If it was on, they are turned on.
 - Restored support for Firefox 115 ESR, which Mozilla still supports on older
   operating systems. Firefox for Android is supported from the same version.
 - On installs that get EasyList and language filter lists separately,

@@ -1398,11 +1398,12 @@ declare module "@eyeo/webext-ad-filtering-solution" {
     const getRecommendations: () => Recommendation[];
     /**
      * Returns the URLs of the lists that a combined list such as
-     * "EasyList Germany+EasyList" includes, which `add()` adds in its place
-     * if they're missing, once `addDefaults()` has picked EasyList plus
-     * language-only lists for the installation. This keeps working once the
-     * combined lists are no longer bundled, for admin policies. Call it once
-     * `start()` has resolved.
+     * "EasyList Germany+EasyList" includes, which `add()` adds in its place if
+     * they're missing, once `addDefaults()`, or the migration away from the
+     * lists that combine others, has picked EasyList plus language-only lists
+     * for the installation. This keeps working once the combined lists are no
+     * longer bundled, for admin policies. Call it once `start()` has
+     * resolved.
      *
      * @param url - The URL of the list, on either manifest version.
      * @returns The URLs, for the manifest version in use. Empty if `add()`
