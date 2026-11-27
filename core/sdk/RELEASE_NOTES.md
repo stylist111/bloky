@@ -1,5 +1,9 @@
 # Unreleased
 
+- Fixed filters added by diff updates that could stay in use for good after
+  their filter list was removed or disabled, if a diff update for the list
+  was applied while or after that happened (Manifest V3). They're now removed
+  when the extension starts.
 - Added the `combined_lists` client attribute to the CDP and telemetry pings.
   It reports how many of the filter lists that combine a language filter list
   with EasyList, such as "EasyList Germany+EasyList", the subscription ledger

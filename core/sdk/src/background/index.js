@@ -57,7 +57,7 @@ import {start as startSubscriptionLedger} from "./subscription-ledger.js";
 import {detectInterruptedAddDefaults} from "./add-defaults-trace.js";
 import {migrateCustomFilters, clearRulesetUpdates,
         removeSubscriptionsDynamicFilters, enableAllDisabledStaticRules,
-        recreateDNRRulesIfNecessary}
+        recreateDNRRulesIfNecessary, removeOrphanedDynamicFilters}
   from "./dnr-filters.js";
 import {MIGRATED_TO_MV2, MIGRATED_TO_MV3, Prefs} from "./prefs.js";
 import {isRunningInServiceWorker} from "./browser-features.js";
@@ -395,6 +395,11 @@ async function startEngine(addonInfo) {
         "Failed to initialize subscriptions"
       );
     }
+
+    // Not awaited, so that starting up doesn't wait for a running filter
+    // list update to release the dynamic filters.
+    withKeepAlive(removeOrphanedDynamicFilters)
+      .catch(error => sentry.reportError(error));
   }
 
   if (addonInfo && addonInfo.telemetry) {

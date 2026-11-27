@@ -368,6 +368,31 @@ describe("DNR filters update [mv3-only]", function() {
     await checkDynamicRuleCount(0);
   });
 
+  it("removes dynamic rules that a diff tied to a removed subscription on start", async function() {
+    await EWE.subscriptions.add(subEasylistLocal.url);
+    await waitForSubscriptionToBeSynchronized(subEasylistLocal.url);
+    const shared = {added: [DYNAMIC_FILTER], removed: []};
+    await EWE.testing._dnrDiffSubscriptionUpdate(subTestUpdatable1.url, {
+      added: [DYNAMIC_FILTER, DYNAMIC_FILTER2], removed: []
+    });
+    await EWE.subscriptions.remove(subEasylistLocal.url);
+    await EWE.testing._dnrDiffSubscriptionUpdate(subEasylistLocal.url, shared);
+    // The filter stays for the removed subscription once the other drops it
+    await EWE.testing._dnrDiffSubscriptionUpdate(subTestUpdatable1.url, {
+      added: [DYNAMIC_FILTER2], removed: []
+    });
+    expect((await getDynamicFilter(DYNAMIC_FILTER)).subscriptionIds)
+      .toEqual([subEasylistLocal.id]);
+
+    await suspendServiceWorker(this);
+
+    await wait(async() => !await getDynamicFilter(DYNAMIC_FILTER), 5000,
+               "The filter of the removed subscription wasn't removed");
+    expect((await getDynamicFilter(DYNAMIC_FILTER2)).subscriptionIds)
+      .toEqual([subTestUpdatable1.id]);
+    await checkDynamicRuleCount(1);
+  });
+
   it("removes dynamic rules when disabled", async function() {
     await EWE.testing._dnrDiffSubscriptionUpdate(
       subTestUpdatable1.url, UPDATES4);

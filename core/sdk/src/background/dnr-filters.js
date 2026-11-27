@@ -273,6 +273,80 @@ export async function removeSubscriptionsDynamicFilters() {
   }
 }
 
+/**
+ * Finds the dynamic filters that subscriptions have which are removed or
+ * disabled.
+ * @param {Map<string, FilterDetails>} dynamicFilters The dynamic filters.
+ * @returns {Array<[string, Array<?string>]>} Each such filter's text, and
+ *   the IDs of its subscriptions that are added and enabled, if any.
+ */
+function findOrphanedDynamicFilters(dynamicFilters) {
+  // The user's own filters belong to `null`. Diff updates record a
+  // subscription's ID, full updates its URL. Disabling a subscription takes
+  // it off its filters, but its diff updates tie it to shared ones again.
+  const enabledIds = new Set([null]);
+  for (const subscription of filterEngine.filterStorage.subscriptions()) {
+    if (!subscription.disabled) {
+      enabledIds.add(subscription.id);
+      enabledIds.add(subscription.url);
+    }
+  }
+
+  const result = [];
+  for (const [text, details] of dynamicFilters) {
+    if (!details || !Array.isArray(details.subscriptionIds)) {
+      continue;
+    }
+    const enabledSubscriptionIds =
+      details.subscriptionIds.filter(id => enabledIds.has(id));
+    if (enabledSubscriptionIds.length < details.subscriptionIds.length) {
+      result.push([text, enabledSubscriptionIds]);
+    }
+  }
+  return result;
+}
+
+/**
+ * Takes subscriptions that are removed or disabled off the dynamic filters,
+ * and removes the filters, with their rules, that no other subscription
+ * has. A diff update handled while or after its subscription was removed or
+ * disabled ties filters to it, which nothing removes otherwise.
+ * @ignore
+ */
+export async function removeOrphanedDynamicFilters() {
+  // Only the write lock saves the dynamic filters, so it's only taken when
+  // there is something to remove.
+  const found = await dynamicFiltersMutex.lockRead(
+    dynamicFilters => findOrphanedDynamicFilters(dynamicFilters)
+  );
+  if (found.length === 0) {
+    return;
+  }
+
+  await dynamicFiltersMutex.lockWrite(async dynamicFilters => {
+    const changes = findOrphanedDynamicFilters(dynamicFilters);
+    const removeRuleIds = changes
+      .filter(([, enabledSubscriptionIds]) =>
+        enabledSubscriptionIds.length === 0)
+      .flatMap(([text]) => {
+        const {ruleIds} = dynamicFilters.get(text);
+        return Array.isArray(ruleIds) ? ruleIds : [];
+      });
+    if (removeRuleIds.length > 0) {
+      await browser.declarativeNetRequest.updateDynamicRules({removeRuleIds});
+    }
+
+    for (const [text, enabledSubscriptionIds] of changes) {
+      if (enabledSubscriptionIds.length > 0) {
+        dynamicFilters.get(text).subscriptionIds = enabledSubscriptionIds;
+      }
+      else {
+        dynamicFilters.delete(text);
+      }
+    }
+  });
+}
+
 export async function enableAllDisabledStaticRules() {
   let disableRuleIds = [];
   for (let subscription of filterEngine.filterStorage.subscriptions()) {
