@@ -418,6 +418,8 @@ async function _dnrFullSubscriptionUpdate(subscription, filterText) {
     // Adding subscription.id into existing filter
     for (let text of plannedChanges.relateToOtherSubscriptions) {
       let filter = dynamicFilters.get(text);
+      // Filters without subscriptions are the user's, see processFilterTexts()
+      filter.subscriptionIds = filter.subscriptionIds || [null];
       filter.subscriptionIds.push(subscription.url);
     }
 
@@ -570,6 +572,8 @@ async function _dnrDiffSubscriptionUpdate(subscription, updates) {
     // Adding subscription.id into existing filter
     for (let text of plannedChanges.relateToOtherSubscriptions) {
       let filter = dynamicFilters.get(text);
+      // Filters without subscriptions are the user's, see processFilterTexts()
+      filter.subscriptionIds = filter.subscriptionIds || [null];
       filter.subscriptionIds.push(subscription.id);
     }
 
@@ -1248,7 +1252,7 @@ async function enableDynamicFilters(filterTexts, dynamicFilters) {
     rules.push(...filterRules);
 
     setHighestRuleId(ruleIds);
-    dynamicFilters.set(filter.text, {ruleIds, enabled: true});
+    dynamicFilters.set(filter.text, {...details, ruleIds, enabled: true});
   }
 
   if (rules.length == 0) {

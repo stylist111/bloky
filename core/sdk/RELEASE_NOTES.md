@@ -1,5 +1,12 @@
 # Unreleased
 
+- Fixed filters that were disabled and enabled again losing their filter
+  lists and metadata (Manifest V3). Such a filter could show up as the user's
+  own filter, stay in use after its filter list was removed, or make its
+  filter list's updates fail, and a temporarily allowlisted site could stay
+  allowlisted.
+- Fixed filter list updates failing when a filter they have is stored without
+  filter lists (Manifest V3).
 - Fixed filters added by diff updates that could stay in use for good after
   their filter list was removed or disabled, if a diff update for the list
   was applied while or after that happened (Manifest V3). They're now removed

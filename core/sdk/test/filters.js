@@ -483,6 +483,15 @@ describe("Filters", function() {
     expect(await EWE.filters.getUserFilters()).toEqual([VALID_FILTER]);
   });
 
+  it("keeps the metadata of a filter that is disabled and enabled again", async function() {
+    let metadata = {a: 1};
+    await EWE.filters.add(VALID_FILTER_TEXT, metadata);
+    await EWE.filters.disable(VALID_FILTER_TEXT);
+    await EWE.filters.enable(VALID_FILTER_TEXT);
+
+    expect(await EWE.filters.getMetadata(VALID_FILTER_TEXT)).toEqual(metadata);
+  });
+
   it("does not enable nor add an unexisting filter", async function() {
     await EWE.filters.enable([VALID_FILTER_TEXT]);
     expect(await EWE.filters.getUserFilters()).toEqual([]);

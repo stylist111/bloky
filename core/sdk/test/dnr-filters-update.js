@@ -403,6 +403,68 @@ describe("DNR filters update [mv3-only]", function() {
     await checkDynamicRuleCount(0);
   });
 
+  it("keeps the subscriptions of a filter that is disabled and enabled again", async function() {
+    await EWE.testing._dnrDiffSubscriptionUpdate(subTestUpdatable1.url, {
+      added: [DYNAMIC_FILTER], removed: []
+    });
+
+    await EWE.filters.disable(DYNAMIC_FILTER);
+    await EWE.filters.enable(DYNAMIC_FILTER);
+
+    expect((await getDynamicFilter(DYNAMIC_FILTER)).subscriptionIds)
+      .toEqual([subTestUpdatable1.id]);
+    expect((await EWE.filters.getUserFilters()).map(filter => filter.text))
+      .not.toContain(DYNAMIC_FILTER);
+
+    await EWE.subscriptions.remove(subTestUpdatable1.url);
+    await checkDynamicRuleCount(0);
+  });
+
+  it("keeps the subscriptions of a disabled user filter that is removed", async function() {
+    await EWE.testing._dnrDiffSubscriptionUpdate(subTestUpdatable1.url, {
+      added: [DYNAMIC_FILTER], removed: []
+    });
+    await EWE.filters.add(DYNAMIC_FILTER);
+
+    await EWE.filters.disable(DYNAMIC_FILTER);
+    await EWE.filters.remove(DYNAMIC_FILTER);
+
+    expect(await getDynamicFilter(DYNAMIC_FILTER)).toEqual(
+      expect.objectContaining({
+        enabled: true,
+        subscriptionIds: [subTestUpdatable1.id]
+      })
+    );
+    expect((await EWE.filters.getUserFilters()).map(filter => filter.text))
+      .not.toContain(DYNAMIC_FILTER);
+    await checkDynamicRuleCount(1);
+  });
+
+  it("updates a subscription that has a filter stored without subscriptions", async function() {
+    await EWE.testing._dnrDiffSubscriptionUpdate(subTestUpdatable1.url, {
+      added: [DYNAMIC_FILTER], removed: []
+    });
+
+    await suspendServiceWorker(this);
+    let storage = await browser.storage.local.get("abp:pref:dynamic_filters");
+    let dynamicFiltersArray = storage["abp:pref:dynamic_filters"];
+    delete dynamicFiltersArray.find(([text]) => text == DYNAMIC_FILTER)[1]
+      .subscriptionIds;
+    await browser.storage.local.set({
+      "abp:pref:dynamic_filters": dynamicFiltersArray
+    });
+
+    await EWE.testing._dnrDiffSubscriptionUpdate(subTestUpdatable1.url, {
+      added: [DYNAMIC_FILTER, DYNAMIC_FILTER2], removed: []
+    });
+
+    expect((await getDynamicFilter(DYNAMIC_FILTER)).subscriptionIds)
+      .toEqual([null, subTestUpdatable1.id]);
+    expect((await getDynamicFilter(DYNAMIC_FILTER2)).subscriptionIds)
+      .toEqual([subTestUpdatable1.id]);
+    await checkDynamicRuleCount(2);
+  });
+
   it("restores dynamic rules when reenabled", async function() {
     await setEndpointResponse(subTestUpdatable1.diff_url,
                               JSON.stringify({filters: {
