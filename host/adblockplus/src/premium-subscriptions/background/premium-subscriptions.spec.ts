@@ -30,7 +30,6 @@ const fixtures: {
       type: "annoyances",
       url: "https://easylist-downloads.adblockplus.org/adblock_premium.txt",
       requires: [],
-      includes: [],
       hidden: false
     },
     {
@@ -40,7 +39,6 @@ const fixtures: {
       type: "cookies-premium",
       url: "https://easylist-downloads.adblockplus.org/cookie-filter-list.txt",
       requires: [],
-      includes: [],
       hidden: false
     }
   ],

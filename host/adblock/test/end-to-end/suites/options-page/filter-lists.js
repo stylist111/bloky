@@ -16,7 +16,7 @@
  */
 
 import { expect } from "expect";
-import { By } from "selenium-webdriver";
+import { By, until } from "selenium-webdriver";
 
 import {
   isCheckboxPropertyEnabled,
@@ -42,6 +42,9 @@ import {
   languageOnlyFilterLists,
   aiSummariesFilterList,
 } from "../../utils/dataset.js";
+
+const combinedPolishUrl =
+  "https://easylist-downloads.adblockplus.org/v3/full/easylistpolish+easylist.txt";
 
 async function setFilterListUrl(url) {
   await clickAndSendKeys("#txtNewSubscriptionUrl", url);
@@ -257,6 +260,55 @@ export default () => {
     await clickFilterlist(name, checkboxSelector, false);
     await clickOnDisplayedElement(`[name="${name}"] a.remove_filterList`);
     await waitForNotDisplayed(`[name="${name}"]`);
+  });
+
+  // Checks that EasyList Polish and EasyList were added in place of the
+  // combined list, without a row for it, and removes EasyList Polish again
+  async function checkCombinedListReplaced(combinedUrl) {
+    // EasyList Polish+EasyList
+    const combinedName = "3D2C09D0-DF1C-4C8E-9947-A23DCEAF8F8B";
+    // EasyList Polish
+    const name = "9F743FCD-801B-41D0-830F-5A4EA995216E";
+    const { checkboxSelector } = languageOnlyFilterLists.find((fl) => fl.name === name);
+    const easylist = defaultFilterLists.find((fl) => fl.name === "easylist");
+
+    await checkSubscriptionsState(
+      [
+        { name, enabled: true, checkboxSelector },
+        { name: easylist.name, enabled: true, checkboxSelector: easylist.checkboxSelector },
+      ],
+      { timeout: 5000, regexp: /updated|Subscribed|Fetching/ },
+    );
+    await waitForNotDisplayed(`[name="${combinedName}"]`);
+    await waitForNotDisplayed(`[name="url:${combinedUrl}"]`);
+
+    // Cleanup
+    await driver.sleep(1500); // Clicking right after subscribed may be ineffective
+    await clickFilterlist(name);
+    await waitForNotDisplayed(`[name="${name}"]`);
+  }
+
+  it("adds the filter lists a combined language filter list includes via URL", async function () {
+    await setFilterListUrl(combinedPolishUrl);
+    await checkCombinedListReplaced(combinedPolishUrl);
+  });
+
+  it("adds the filter lists a combined language filter list includes via a subscribe link", async function () {
+    // Like a subscribe link on a website, which asks for confirmation first
+    await driver.executeScript(
+      (url) =>
+        browser.runtime.sendMessage({
+          type: "subscriptions.add",
+          url,
+          title: "EasyList Polish+EasyList",
+          confirm: true,
+        }),
+      combinedPolishUrl,
+    );
+    await driver.wait(until.alertIsPresent(), 5000);
+    await (await driver.switchTo().alert()).accept();
+
+    await checkCombinedListReplaced(combinedPolishUrl);
   });
 
   it("displays an error for invalid filter list via URL", async function () {

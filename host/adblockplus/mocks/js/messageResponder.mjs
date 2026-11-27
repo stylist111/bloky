@@ -501,6 +501,10 @@ port.on("filters.isAllowlisted", () => {
     };
   });
 
+  port.on("subscriptions.getPolicyUrls", () => {
+    return Prefs.additional_subscriptions;
+  });
+
   port.on("subscriptions.getRecommendations", () => {
     return Array.from(recommendations(), convertRecommendation);
   });

@@ -27,11 +27,18 @@ vi.mock("@eyeo/webext-ad-filtering-solution", () => ({
     ACCEPTABLE_ADS_PRIVACY_ID: "F12E0801-A00B-49DE-B1E3-52C9C4F90C8C",
     ACCEPTABLE_ADS_PRIVACY_URL:
       "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules-privacy-friendly.txt",
+    REASONS: { USER_ACTION: "user_action" },
     add: vi.fn(),
+    enable: vi.fn().mockResolvedValue(undefined),
+    getIncludedSubscriptionURLs: vi.fn().mockReturnValue([]),
     remove: vi.fn().mockResolvedValue(undefined),
     getRecommendations: vi.fn().mockReturnValue([]),
     getSubscriptions: vi.fn().mockResolvedValue([]),
   },
+}));
+
+vi.mock("~/utilities/background", () => ({
+  error: vi.fn(),
 }));
 
 const aiSummariesId = "19EE0193-A63B-48AF-B216-5671DF4FCD2D";
@@ -496,6 +503,75 @@ describe("SubscriptionAdapter", () => {
       expect(ewe.subscriptions.remove).toHaveBeenCalledWith(aaPrivacyMV3Url, {
         reason: "user_action",
       });
+    });
+  });
+
+  describe("addCombined()", () => {
+    const combinedUrl = "https://example.com/easylistgermany+easylist.txt";
+    const includedUrls = [
+      "https://example.com/easylist.txt",
+      "https://example.com/easylistgermany.txt",
+    ];
+
+    const [easylistUrl, germanUrl] = includedUrls;
+
+    function setEnabled(states) {
+      ewe.subscriptions.getSubscriptions.mockResolvedValue(
+        Object.entries(states).map(([url, enabled]) => ({ url, enabled })),
+      );
+    }
+
+    beforeEach(() => {
+      ewe.subscriptions.getIncludedSubscriptionURLs.mockReturnValue(includedUrls);
+    });
+
+    it("adds a combined filter list and turns on the lists it includes that are off", async () => {
+      setEnabled({ [easylistUrl]: true, [germanUrl]: false });
+      const SubscriptionAdapter = await importAdapter(3);
+
+      expect(await SubscriptionAdapter.addCombined(combinedUrl)).toBe(true);
+
+      expect(ewe.subscriptions.add).toHaveBeenCalledWith(combinedUrl, {
+        reason: "user_action",
+      });
+      expect(ewe.subscriptions.enable).toHaveBeenCalledTimes(1);
+      expect(ewe.subscriptions.enable).toHaveBeenCalledWith(germanUrl, {
+        reason: "user_action",
+      });
+    });
+
+    it("turns on the lists it includes also if adding it fails", async () => {
+      setEnabled({ [easylistUrl]: true, [germanUrl]: false });
+      ewe.subscriptions.add.mockRejectedValueOnce(new Error("Internal error"));
+      const SubscriptionAdapter = await importAdapter(3);
+
+      expect(await SubscriptionAdapter.addCombined(combinedUrl)).toBe(true);
+
+      expect(ewe.subscriptions.enable).toHaveBeenCalledWith(germanUrl, {
+        reason: "user_action",
+      });
+    });
+
+    it("turns on the other lists it includes if one fails", async () => {
+      setEnabled({ [easylistUrl]: false, [germanUrl]: false });
+      ewe.subscriptions.enable.mockRejectedValueOnce(new Error("Internal error"));
+      const SubscriptionAdapter = await importAdapter(3);
+
+      expect(await SubscriptionAdapter.addCombined(combinedUrl)).toBe(true);
+
+      expect(ewe.subscriptions.enable).toHaveBeenCalledWith(germanUrl, {
+        reason: "user_action",
+      });
+    });
+
+    it("leaves other filter lists to the caller", async () => {
+      ewe.subscriptions.getIncludedSubscriptionURLs.mockReturnValue([]);
+      const SubscriptionAdapter = await importAdapter(3);
+
+      expect(await SubscriptionAdapter.addCombined("https://example.com/other.txt")).toBe(false);
+
+      expect(ewe.subscriptions.add).not.toHaveBeenCalled();
+      expect(ewe.subscriptions.enable).not.toHaveBeenCalled();
     });
   });
 });

@@ -28,7 +28,8 @@ import {addFilter, EWE, runInBackgroundPage, getTestEvents, clearTestEvents,
         expectTestEvents} from "./messaging.js";
 import {VALID_FILTER_TEXT, subAntiCVLocal, subTestUpdatable2,
         subEasylistLive, subTestCustom1, subTestCustom2, subAcceptableAdsLive,
-        subTestUpdatable1, subAntiCVLive, subTestNoDNR, subTestAllowingFilter}
+        subTestUpdatable1, subAntiCVLive, subTestNoDNR, subTestAllowingFilter,
+        subEasylistPlusGermanyLive, subEasylistGermanyLive}
   from "./fixtures/subscriptions.js";
 import {isFuzzingServiceWorker} from "./mocha/mocha-runner.js";
 
@@ -265,6 +266,25 @@ describe("Subscriptions", function() {
       expect.objectContaining({url: VALID_SUBSCRIPTION_URL}),
       expect.objectContaining({url: VALID_SUBSCRIPTION_URL_2})
     ]);
+  });
+
+  it("adds the lists a combined list includes once the installation uses language-only lists", async function() {
+    const urlOf = subscription =>
+      (isMV3() ? subscription.url : subscription.mv2_url);
+    const reason = await EWE.testing._getPrefs("language_only_filter_lists");
+    await EWE.testing._setPrefs("language_only_filter_lists", "default");
+
+    try {
+      await EWE.subscriptions.add(urlOf(subEasylistPlusGermanyLive));
+
+      const subscriptions = await EWE.subscriptions.getSubscriptions();
+      expect(subscriptions.map(({url}) => url)).toEqual(
+        [urlOf(subEasylistLive), urlOf(subEasylistGermanyLive)]
+      );
+    }
+    finally {
+      await EWE.testing._setPrefs("language_only_filter_lists", reason);
+    }
   });
 
   it("gets subscriptions for a filter", async function() {

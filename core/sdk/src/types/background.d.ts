@@ -344,10 +344,6 @@ export interface Recommendation {
    */
   requires: string[];
   /**
-   * A list of subscriptions that this one also contains.
-   */
-  includes: string[];
-  /**
    * The kind of content targeted by this recommended subscription.
    */
   type: string;
@@ -1353,7 +1349,10 @@ declare module "@eyeo/webext-ad-filtering-solution" {
     const ACCEPTABLE_ADS_PRIVACY_URL: string;
     /**
      * Creates a new subscription from a given URL. The subscription also gets
-     * synchronised if it had not been previously downloaded.
+     * synchronised if it had not been previously downloaded. Once the
+     * installation uses language-only lists, the missing ones among the lists
+     * that `getIncludedSubscriptionURLs()` returns for a combined list are
+     * added instead of it.
      *
      * @param url - The URL of the subscription to be added.
      * @param properties - Properties to set on the new subscription.
@@ -1397,6 +1396,19 @@ declare module "@eyeo/webext-ad-filtering-solution" {
      * Returns an array of all recommended subscriptions.
      */
     const getRecommendations: () => Recommendation[];
+    /**
+     * Returns the URLs of the lists that a combined list such as
+     * "EasyList Germany+EasyList" includes, which `add()` adds in its place
+     * if they're missing, once `addDefaults()` has picked EasyList plus
+     * language-only lists for the installation. This keeps working once the
+     * combined lists are no longer bundled, for admin policies. Call it once
+     * `start()` has resolved.
+     *
+     * @param url - The URL of the list, on either manifest version.
+     * @returns The URLs, for the manifest version in use. Empty if `add()`
+     *   adds the list itself.
+     */
+    const getIncludedSubscriptionURLs: (url: string) => string[];
     /**
      * Returns an array of all recommended subscriptions.
      */

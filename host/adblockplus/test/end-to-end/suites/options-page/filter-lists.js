@@ -108,6 +108,9 @@ async function restoreEasyListOnly(titles) {
   }, titles);
 }
 
+const combinedPolishUrl =
+  "https://easylist-downloads.adblockplus.org/v3/full/easylistpolish+easylist.txt";
+
 async function setFilterListUrl(url) {
   await clickOnDisplayedElement("#filterlist-by-url-wrap");
   await clickAndSendKeys("#import-list-url", url);
@@ -439,6 +442,92 @@ export default () => {
       timeout: 5000,
       displayedTimeout: 1000
     });
+  });
+
+  it("adds the filter lists a combined language filter list includes via URL", async function () {
+    try {
+      await setFilterListUrl(combinedPolishUrl);
+      await checkSubscriptionsState(
+        [
+          { name: "EasyList", enabled: true },
+          { name: "EasyList Polish", enabled: true }
+        ],
+        addedListStateOptions
+      );
+
+      const addedUrls = await driver.executeScript(async () => {
+        const subscriptions = await browser.runtime.sendMessage({
+          type: "subscriptions.get"
+        });
+        return subscriptions.map(({ url }) => url);
+      });
+      expect(addedUrls).not.toContain(combinedPolishUrl);
+    } finally {
+      await restoreEasyListOnly(["EasyList Polish"]);
+    }
+  });
+
+  it("turns on the filter lists a combined language filter list includes via URL", async function () {
+    try {
+      // EasyList Polish is installed but turned off
+      await driver.executeScript(async (title) => {
+        const send = (message) => browser.runtime.sendMessage(message);
+        const recommendations = await send({
+          type: "subscriptions.getRecommendations"
+        });
+        const { url } = recommendations.find((each) => each.title === title);
+        await send({ type: "subscriptions.add", url, title });
+        await send({ type: "subscriptions.toggle", url, keepInstalled: true });
+      }, "EasyList Polish");
+      await waitForBackgroundState("EasyList Polish", false);
+
+      await setFilterListUrl(combinedPolishUrl);
+
+      await waitForBackgroundState("EasyList Polish", true);
+      await checkSubscriptionsState(
+        [
+          { name: "EasyList", enabled: true },
+          { name: "EasyList Polish", enabled: true }
+        ],
+        addedListStateOptions
+      );
+    } finally {
+      await restoreEasyListOnly(["EasyList Polish"]);
+    }
+  });
+
+  it("locks the filter lists that a combined language filter list in an admin policy includes", async function () {
+    const setPolicy = (urls) =>
+      driver.executeScript(
+        (value) =>
+          browser.runtime.sendMessage({
+            type: "prefs.set",
+            key: "additional_subscriptions",
+            value
+          }),
+        urls
+      );
+
+    try {
+      await setPolicy([combinedPolishUrl]);
+      await driver.executeScript(
+        (url) =>
+          browser.runtime.sendMessage({ type: "subscriptions.add", url }),
+        combinedPolishUrl
+      );
+      await driver.navigate().refresh();
+      await initOptionsAdvancedTab(getOptionsHandle());
+
+      for (const name of ["EasyList", "EasyList Polish"]) {
+        const { filterlist, trashBtn } = getFLSelectors(name);
+        const row = await getDisplayedElement(filterlist, { timeout: 5000 });
+        expect(await row.getAttribute("class")).toContain("preconfigured");
+        await waitForNotDisplayed(trashBtn);
+      }
+    } finally {
+      await setPolicy([]);
+      await restoreEasyListOnly(["EasyList Polish"]);
+    }
   });
 
   it("updates all filter lists", async function () {

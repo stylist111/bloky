@@ -703,34 +703,22 @@ describe("subscriptionInit", () => {
   });
 
   describe("admin policy", () => {
-    const easylist = { id: "easylist", url: "https://example.com/easylist" };
-    const german = { id: "german", url: "https://example.com/german" };
-    const combined = {
-      id: "combined",
-      url: "https://example.com/german+easylist",
-      includes: [easylist.id, german.id]
-    };
+    // The SDK adds the lists that a combined filter list includes instead
+    const combined = "https://example.com/german+easylist";
+    const other = "https://example.com/other";
 
     afterEach(() => {
       mockAdditionalSubscriptions = [];
     });
 
-    async function startWithPolicy(
-      hidden: boolean,
-      subscribed: string[] = []
-    ): Promise<any> {
+    async function startWithPolicy(subscribed: string[] = []): Promise<any> {
       (browser as any).runtime.getManifest = jest
         .fn()
         .mockReturnValue({ manifest_version: 3 });
-      mockAdditionalSubscriptions = [combined.url];
+      mockAdditionalSubscriptions = [combined, other];
       const { ewe } = await runStart(makeEweFirstRun(true, true), (eweMock) => {
         eweMock.subscriptions.getSubscriptions.mockResolvedValue([
           { id: "1", enabled: true }
-        ]);
-        eweMock.subscriptions.getRecommendations.mockReturnValue([
-          easylist,
-          german,
-          { ...combined, hidden }
         ]);
         eweMock.subscriptions.has.mockImplementation(async (url: string) =>
           subscribed.includes(url)
@@ -743,28 +731,19 @@ describe("subscriptionInit", () => {
       return ewe.subscriptions.add.mock.calls.map(([url]: [string]) => url);
     }
 
-    it("adds the lists that a hidden combined filter list combines instead of it", async () => {
-      const ewe = await startWithPolicy(true);
+    it("passes the policy's filter lists to the SDK as they are", async () => {
+      const ewe = await startWithPolicy();
 
-      expect(getAddedUrls(ewe)).toEqual([easylist.url, german.url]);
-      expect(ewe.subscriptions.add).toHaveBeenCalledWith(easylist.url, {
+      expect(getAddedUrls(ewe)).toEqual([combined, other]);
+      expect(ewe.subscriptions.add).toHaveBeenCalledWith(combined, {
         reason: "admin_policy"
       });
     });
 
-    it("only adds the lists a hidden combined filter list combines that are missing", async () => {
-      const ewe = await startWithPolicy(true, [easylist.url]);
+    it("skips the policy's filter lists that are added already", async () => {
+      const ewe = await startWithPolicy([combined]);
 
-      expect(getAddedUrls(ewe)).toEqual([german.url]);
-    });
-
-    it("adds a combined filter list as it is while it isn't hidden", async () => {
-      const ewe = await startWithPolicy(false);
-
-      expect(ewe.subscriptions.add).toHaveBeenCalledTimes(1);
-      expect(ewe.subscriptions.add).toHaveBeenCalledWith(combined.url, {
-        reason: "admin_policy"
-      });
+      expect(getAddedUrls(ewe)).toEqual([other]);
     });
   });
 });

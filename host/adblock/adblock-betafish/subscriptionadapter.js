@@ -15,6 +15,7 @@
  * along with AdBlock.  If not, see <http://www.gnu.org/licenses/>.
  */
 import * as ewe from "@eyeo/webext-ad-filtering-solution";
+import * as logger from "~/utilities/background";
 
 const EASYLIST_ID = "8C13E995-8F06-4927-BEA7-6C845FB7EEBF";
 
@@ -230,10 +231,45 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
     }
   };
 
+  // Adds a filter list that combines a language one with EasyList for the
+  // user, and turns on the lists it includes that are off, since
+  // `ewe.subscriptions.add()` of it only adds the missing ones. Each one that
+  // fails is logged without keeping the others from being turned on. Resolves
+  // to false for other URLs, which the caller adds as usual.
+  const addCombined = async function (url) {
+    const includedUrls = ewe.subscriptions.getIncludedSubscriptionURLs(url);
+    if (includedUrls.length === 0) {
+      return false;
+    }
+
+    const options = { reason: ewe.subscriptions.REASONS.USER_ACTION };
+    try {
+      await ewe.subscriptions.add(url, options);
+    } catch (error) {
+      logger.error(`Failed to add the filter lists that ${url} includes\n${error}`);
+    }
+
+    const subscriptions = await ewe.subscriptions.getSubscriptions();
+    const disabledUrls = new Set(
+      subscriptions
+        .filter((subscription) => !subscription.enabled)
+        .map((subscription) => subscription.url),
+    );
+    for (const includedUrl of includedUrls.filter((each) => disabledUrls.has(each))) {
+      try {
+        await ewe.subscriptions.enable(includedUrl, options);
+      } catch (error) {
+        logger.error(`Failed to turn on ${includedUrl}\n${error}`);
+      }
+    }
+    return true;
+  };
+
   return {
     getUrlFromId,
     unsubscribe,
     subscribe,
+    addCombined,
     getSubscriptionsMinusText,
     getAllSubscriptionsMinusText,
     getIdFromURL,

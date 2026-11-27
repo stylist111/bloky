@@ -34,6 +34,7 @@ import {filterEngine} from "./core.js";
 import {EventDispatcher} from "./types.js";
 import {convertFilter} from "./filters.js";
 import {disableDynamicRules} from "./dnr-filters.js";
+import {getIncludedSubscriptionURLs} from "./combined-subscriptions.js";
 import {default as sentry} from "./sentry.js";
 import {Prefs} from "./prefs.js";
 import {ServerLogger} from "./telemetry/server-logger.js";
@@ -96,17 +97,16 @@ function convertRecommendation({id, languages, title, includes, requires, type,
   // Only `ads` lists, since others combine or require lists too, e.g. the
   // premium Distraction Control list.
   const otherLanguageListIds =
-    Prefs.language_only_filter_lists === null ? requires : includes;
+    Prefs.language_only_filter_lists ? includes : requires;
   const hidden = type == "ads" &&
     !!otherLanguageListIds && otherLanguageListIds.length > 0;
 
   if (!browser.declarativeNetRequest) {
     // In MV2 we have to switch the URL to be the mv2URL
-    return {id, languages, title, requires, includes, type, url: mv2URL,
-            hidden};
+    return {id, languages, title, requires, type, url: mv2URL, hidden};
   }
 
-  return {id, languages, title, requires, includes, type, url, mv2URL, hidden};
+  return {id, languages, title, requires, type, url, mv2URL, hidden};
 }
 
 function getSubscription(url) {
@@ -196,7 +196,7 @@ function withRequiredSubscriptions(subscriptions) {
  *   subscriptions that aren't bundled or don't require any.
  */
 function getRequiredSubscriptions(url) {
-  if (Prefs.language_only_filter_lists === null) {
+  if (!Prefs.language_only_filter_lists) {
     return [];
   }
 
@@ -700,10 +700,40 @@ async function add(url, properties = {}) {
   }
 }
 
+/**
+ * Adds the missing ones among the lists that a combined list includes, in
+ * its place. Unlike `add()` of them, it skips the ones that are added
+ * already.
+ * @param {Array<string>} urls The URLs of the lists it includes.
+ * @param {string} [reason] Why the combined list is added.
+ */
+async function addIncludedSubscriptions(urls, reason) {
+  const errors = [];
+  for (const url of urls) {
+    if (getSubscription(url)) {
+      continue;
+    }
+
+    try {
+      await addWithRequiredSubscriptions(url, {reason});
+    }
+    catch (e) {
+      errors.push(...(e instanceof AggregateError ? e.errors : [e]));
+    }
+  }
+  throwErrors(errors);
+}
+
 // Only the public add() and enable() bring the required subscriptions. The
 // code that restores or migrates subscriptions calls the internal functions
 // instead, to keep their recorded state.
 async function addWithRequiredSubscriptions(url, properties = {}) {
+  const includedURLs = getIncludedSubscriptionURLs(url);
+  if (includedURLs.length > 0) {
+    await addIncludedSubscriptions(includedURLs, properties.reason);
+    return;
+  }
+
   const errors = [];
   const requiredSubscriptions = getRequiredSubscriptions(url);
   // A subscription that is already added keeps its required subscriptions in
@@ -1064,6 +1094,11 @@ export default {
    * and the disabled ones are enabled, both with the same `reason`. If one of
    * them fails, the subscription is still added, and the errors are thrown
    * afterwards.
+   * From then on, a list that combines a language list with EasyList, such
+   * as "EasyList Germany+EasyList", isn't added. The missing ones among the
+   * lists it includes are added instead, with only the `reason` of
+   * `properties`, so `onAdded` and `has()` don't report the list itself. This
+   * keeps working once the combined lists are no longer bundled.
    * @param {string} url The URL of the subscription to be added.
    * @param {object} [properties] An object containing properties to be
    *                              set on the new subscription.
@@ -1131,7 +1166,7 @@ export default {
     // Set before adding, so that it holds even if the extension stops part
     // way. Keep the first reason, so that the recovery after a partly failed
     // first run doesn't report a new install as a recovery.
-    if (Prefs.language_only_filter_lists === null) {
+    if (!Prefs.language_only_filter_lists) {
       Prefs.language_only_filter_lists =
         KNOWN_REASONS.has(reason) ? reason : REASONS.UNKNOWN;
     }
@@ -1397,8 +1432,6 @@ export default {
    * @property {string} title The display name of the recommended subscription.
    * @property {Array<string>} requires A list of subscriptions that this
    *                                    one depends on.
-   * @property {Array<string>} includes A list of subscriptions that this
-   *                                    one also contains.
    * @property {?boolean} privileged True if this subscription can load filters
    *                                 that require privileged access, like
    *                                 snippets.
@@ -1414,8 +1447,8 @@ export default {
    *   EasyList plus language-only lists for the installation (also when
    *   that's EasyList alone), those language-only lists (`ads` lists that
    *   `requires` others) are hidden. From then on, the `ads` lists that
-   *   combine others (those with `includes`) are hidden instead. Lists of
-   *   other types are never hidden.
+   *   combine others, such as "EasyList Germany+EasyList", are hidden
+   *   instead. Lists of other types are never hidden.
    */
 
   /**
@@ -1426,6 +1459,19 @@ export default {
   getRecommendations() {
     return Array.from(recommendations(), convertRecommendation);
   },
+
+  /**
+   * Returns the URLs of the lists that a combined list such as
+   * "EasyList Germany+EasyList" includes, which `add()` adds in its place if
+   * they're missing, once `addDefaults()` has picked EasyList plus
+   * language-only lists for the installation. This keeps working once the
+   * combined lists are no longer bundled, for admin policies. Call it once
+   * `EWE.start()` has resolved.
+   * @param {string} url The URL of the list, on either manifest version.
+   * @return {Array<string>} The URLs, for the manifest version in use. Empty
+   *   if `add()` adds the list itself.
+   */
+  getIncludedSubscriptionURLs,
 
   /**
    * Returns whether Acceptable Ads or Acceptable Ads Privacy subscription

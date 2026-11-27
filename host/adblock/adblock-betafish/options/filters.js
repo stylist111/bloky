@@ -1061,9 +1061,15 @@ CustomFilterListUploadUtil.updateExistingFilterList = (existingFilterList) => {
   removeBottomLine("custom_filters");
 };
 
+// Adds a filter list that combines a language one with EasyList without a row
+// of its own, since the background adds or turns on the lists it includes
+// instead, which show up as usual. Returns whether the URL was such a list.
+CustomFilterListUploadUtil.addCombinedFilterList = async (url) =>
+  (await SubscriptionsProxy.addCombined(url)) === true;
+
 // Binds events for key press 'enter' and click for upload box.
 CustomFilterListUploadUtil.bindControls = () => {
-  $("#btnNewSubscriptionUrl").on("click", () => {
+  $("#btnNewSubscriptionUrl").on("click", async () => {
     let url = $("#txtNewSubscriptionUrl").val();
     const abpRegex = /^abp.*\Wlocation=([^&]+)/i;
     if (abpRegex.test(url)) {
@@ -1072,6 +1078,11 @@ CustomFilterListUploadUtil.bindControls = () => {
     }
 
     url = url.trim();
+    if (await CustomFilterListUploadUtil.addCombinedFilterList(url)) {
+      $("#txtNewSubscriptionUrl").val("");
+      return;
+    }
+
     const subscribeTo = `url:${url}`;
 
     const existingFilterList = FilterListUtil.checkUrlForExistingFilterList(url);

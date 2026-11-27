@@ -27,6 +27,10 @@ import {
   toSerializableRecommendation,
   toSerializableSubscription
 } from "../../src/core/messaging/background";
+import {
+  enableIncludedSubscriptions,
+  getPolicySubscriptionUrls
+} from "../../src/core/subscriptions/background";
 import { EventEmitter } from "./events.js";
 import { filterTypes } from "./requestBlocker.js";
 
@@ -67,6 +71,7 @@ export async function addSubscription(
 ) {
   try {
     await ewe.subscriptions.add(details.url, { ...details, reason });
+    await enableIncludedSubscriptions(details.url, reason);
   } catch (ex) {
     return false;
   }
@@ -428,6 +433,18 @@ export function start() {
     const recommendations = await ewe.subscriptions.getRecommendations();
     return Array.from(recommendations, toSerializableRecommendation);
   });
+
+  /**
+   * Returns the URLs of the filter lists that an admin policy adds, with
+   * each combined filter list replaced by the lists it includes. See
+   * `getPolicySubscriptionUrls()`.
+   *
+   * @event "subscriptions.getPolicyUrls"
+   * @returns {string[]} The URLs
+   */
+  port.on("subscriptions.getPolicyUrls", (message, sender) =>
+    getPolicySubscriptionUrls()
+  );
 
   /**
    * Remove the given subscription if it exists.

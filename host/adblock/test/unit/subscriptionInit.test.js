@@ -40,6 +40,7 @@ vi.mock("@eyeo/webext-ad-filtering-solution", () => ({
     addDefaults: vi.fn().mockResolvedValue(undefined),
     getSubscriptions: vi.fn().mockResolvedValue([]),
     getRecommendations: vi.fn().mockReturnValue([]),
+    getIncludedSubscriptionURLs: vi.fn().mockReturnValue([]),
     has: vi.fn().mockResolvedValue(false),
     add: vi.fn().mockResolvedValue(undefined),
     remove: vi.fn().mockResolvedValue(undefined),
@@ -149,6 +150,7 @@ describe("subscriptionInit", () => {
     ewe.subscriptions.addDefaults.mockResolvedValue(undefined);
     ewe.subscriptions.getSubscriptions.mockResolvedValue([]);
     ewe.subscriptions.getRecommendations.mockReturnValue([]);
+    ewe.subscriptions.getIncludedSubscriptionURLs.mockReturnValue([]);
     ewe.subscriptions.has.mockResolvedValue(false);
     ewe.subscriptions.add.mockResolvedValue(undefined);
     ewe.subscriptions.remove.mockResolvedValue(undefined);
@@ -541,7 +543,6 @@ describe("subscriptionInit", () => {
       type: "ads",
       url: listUrl("german+easylist"),
       mv2URL: mv2ListUrl("german+easylist"),
-      includes: [easylist.id, german.id],
     };
     const privacy = {
       id: "privacy",
@@ -557,13 +558,7 @@ describe("subscriptionInit", () => {
       Prefs.additional_subscriptions = [];
     });
 
-    async function startWithPolicy({
-      additional = [],
-      removed = [],
-      subscribed = [],
-      hidden = true,
-      hiddenGerman = false,
-    }) {
+    async function startWithPolicy({ additional = [], removed = [], subscribed = [] }) {
       const { Prefs } = await import("../../adblock-betafish/alias/prefs");
       // eslint-disable-next-line camelcase -- matches the real Prefs key
       Prefs.additional_subscriptions = additional;
@@ -576,10 +571,14 @@ describe("subscriptionInit", () => {
         eweMock.subscriptions.getSubscriptions.mockResolvedValue([{ id: "1", enabled: true }]);
         eweMock.subscriptions.getRecommendations.mockReturnValue([
           easylist,
-          { ...german, hidden: hiddenGerman },
-          { ...combined, hidden },
+          german,
+          combined,
           privacy,
         ]);
+        // Like an installation that uses language-only filter lists
+        eweMock.subscriptions.getIncludedSubscriptionURLs.mockImplementation((url) =>
+          url === combined.url || url === combined.mv2URL ? [easylist.url, german.url] : [],
+        );
         eweMock.subscriptions.has.mockImplementation(async (url) => subscribed.includes(url));
       });
       return ewe;
@@ -589,31 +588,14 @@ describe("subscriptionInit", () => {
       return ewe.subscriptions.add.mock.calls.map(([url]) => url);
     }
 
-    it("adds the lists that a hidden combined filter list combines instead of it", async () => {
+    it("passes a combined filter list to the SDK as it is", async () => {
+      // The SDK adds the lists it includes instead
       const ewe = await startWithPolicy({ additional: [combined.url] });
 
-      expect(getAddedUrls(ewe)).toEqual([easylist.url, german.url]);
-      expect(ewe.subscriptions.add).toHaveBeenCalledWith(easylist.url, {
+      expect(getAddedUrls(ewe)).toEqual([combined.url]);
+      expect(ewe.subscriptions.add).toHaveBeenCalledWith(combined.url, {
         reason: "admin_policy",
       });
-    });
-
-    it("adds a combined filter list as it is while it isn't hidden", async () => {
-      const ewe = await startWithPolicy({ additional: [combined.url], hidden: false });
-
-      expect(getAddedUrls(ewe)).toEqual([combined.url]);
-    });
-
-    it("adds a hidden language filter list as it is", async () => {
-      // Language-only filter lists are hidden while an install uses the
-      // combined ones
-      const ewe = await startWithPolicy({
-        additional: [german.url],
-        hidden: false,
-        hiddenGerman: true,
-      });
-
-      expect(getAddedUrls(ewe)).toEqual([german.url]);
     });
 
     it("keeps EasyList when the policy adds a combined filter list", async () => {
@@ -644,7 +626,6 @@ describe("subscriptionInit", () => {
         subscribed: [easylist.url, german.url, easylist.mv2URL],
       });
 
-      expect(getAddedUrls(ewe)).toEqual([]);
       expect(ewe.subscriptions.remove).not.toHaveBeenCalled();
     });
 

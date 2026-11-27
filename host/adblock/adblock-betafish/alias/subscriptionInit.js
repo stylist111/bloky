@@ -167,34 +167,23 @@ function removeSubscriptions() {
 
 /**
  * Returns the URLs of the filter lists that an admin policy adds. On
- * installations that use language-only filter lists, the filter lists that
- * combine a language one with EasyList are hidden, and stand for the lists
- * they combine.
+ * installations that use language-only filter lists, `ewe.subscriptions.add()`
+ * adds the lists that a filter list combining a language one with EasyList
+ * includes instead of it.
  *
- * Only needed until the combined filter lists are removed.
- * See: https://eyeo.atlassian.net/browse/LOVEAB-78
+ * Kept after the combined filter lists are removed
+ * (https://eyeo.atlassian.net/browse/LOVEAB-78), since admin policies naming
+ * them stay supported.
  *
  * @param {string[]} urls - Filter list URLs from the admin policy
- * @param {object[]} recommendations - All recommended filter lists, including
- *   the hidden ones
- * @returns {string[]} The URLs, with each hidden combined filter list
- *   replaced by the URLs of the lists it combines
+ * @returns {string[]} The URLs, with each combined filter list replaced by the
+ *   URLs of the lists it includes
  */
-function getPolicySubscriptionUrls(urls, recommendations) {
+function getPolicySubscriptionUrls(urls) {
   return urls.flatMap((url) => {
-    const combined = recommendations.find(
-      (recommendation) =>
-        recommendation.hidden &&
-        recommendation.includes?.length &&
-        (recommendation.url === url || recommendation.mv2URL === url),
-    );
-    if (!combined) {
-      return [url];
-    }
-
-    return recommendations
-      .filter(({ id }) => combined.includes.includes(id))
-      .map((recommendation) => recommendation.url);
+    const includedUrls =
+      typeof url === "string" ? ewe.subscriptions.getIncludedSubscriptionURLs(url) : [];
+    return includedUrls.length > 0 ? includedUrls : [url];
   });
 }
 
@@ -212,7 +201,7 @@ function getUrlsKeptByPolicy() {
   }
 
   const recommendations = ewe.subscriptions.getRecommendations();
-  const addedUrls = getPolicySubscriptionUrls(urls, recommendations);
+  const addedUrls = getPolicySubscriptionUrls(urls);
   const keptIds = recommendations
     .filter(
       ({ type, url, mv2URL }) =>
@@ -234,8 +223,7 @@ async function addAdditionalSubscriptions() {
     return;
   }
 
-  const recommendations = ewe.subscriptions.getRecommendations();
-  for (const url of getPolicySubscriptionUrls(urls, recommendations)) {
+  for (const url of urls) {
     if (typeof url !== "string") {
       logger.error(`Invalid additional subscription URL: ${url}`);
       continue;

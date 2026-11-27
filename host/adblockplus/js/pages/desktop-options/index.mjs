@@ -32,7 +32,6 @@ import { premiumTypes } from "~/premium-subscriptions/shared";
 import {
   AI_SUMMARIES_SUBSCRIPTION_TYPE,
   compareByNewFreeType,
-  getPolicySubscriptionUrls,
   isNewFreeType
 } from "~/core/subscriptions/shared";
 import {
@@ -539,9 +538,7 @@ async function loadResources() {
         hidden: recommendation.hidden,
         homepage: null,
         id: recommendation.id,
-        includes: recommendation.includes,
         languages: recommendation.languages,
-        mv2URL: recommendation.mv2URL,
         recommended: recommendation.type,
         requires: recommendation.requires,
         title: recommendation.title,
@@ -1250,20 +1247,16 @@ async function populateLists() {
   // Empty collections and lists
   for (const property in collections) collections[property].clearAll();
 
-  const [url, privacyUrl, additionalSubscriptionUrls, subscriptions] =
-    await Promise.all([
-      messaging.app.get("acceptableAdsUrl"),
-      messaging.app.get("acceptableAdsPrivacyUrl"),
-      messaging.prefs.get("additional_subscriptions"),
-      messaging.subscriptions.get()
-    ]);
-  const { recommendations } = await promisedResources;
+  const [url, privacyUrl, policyUrls, subscriptions] = await Promise.all([
+    messaging.app.get("acceptableAdsUrl"),
+    messaging.app.get("acceptableAdsPrivacyUrl"),
+    messaging.subscriptions.getPolicyUrls(),
+    messaging.subscriptions.get()
+  ]);
 
   acceptableAdsUrl = url;
   acceptableAdsPrivacyUrl = privacyUrl;
-  additionalSubscriptions = Array.isArray(additionalSubscriptionUrls)
-    ? getPolicySubscriptionUrls(additionalSubscriptionUrls, recommendations)
-    : [];
+  additionalSubscriptions = policyUrls;
 
   setAcceptableAds({ firstLoad: true });
 

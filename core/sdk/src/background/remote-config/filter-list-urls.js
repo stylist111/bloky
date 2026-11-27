@@ -15,8 +15,8 @@
  * along with EWE.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-const MV2_BASE = "https://easylist-downloads.adblockplus.org/";
-const MV3_BASE = "https://easylist-downloads.adblockplus.org/v3/full/";
+export const MV2_BASE = "https://easylist-downloads.adblockplus.org/";
+export const MV3_BASE = "https://easylist-downloads.adblockplus.org/v3/full/";
 
 export const EASYLIST_MV2 = "https://easylist-downloads.adblockplus.org/easylist.txt";
 export const EASYLIST_MV3 = "https://easylist-downloads.adblockplus.org/v3/full/easylist.txt";

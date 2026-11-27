@@ -65,6 +65,16 @@ export async function getInitIssues(): Promise<InitializationIssues> {
 }
 
 /**
+ * Retrieves the URLs of the subscriptions that an admin policy adds, with
+ * each one that combines others replaced by the ones it includes
+ *
+ * @returns subscription URLs
+ */
+export async function getPolicyUrls(): Promise<string[]> {
+  return await send("subscriptions.getPolicyUrls");
+}
+
+/**
  * Retrieves a list of recommended subscriptions
  *
  * @returns list of recommended subscriptions

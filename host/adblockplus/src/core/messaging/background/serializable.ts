@@ -140,17 +140,7 @@ export function toSerializableFilterError(
 export function toSerializableRecommendation(
   recommendation: ewe.Recommendation
 ): SerializableRecommendation {
-  const {
-    id,
-    languages,
-    title,
-    type,
-    url,
-    mv2URL,
-    hidden,
-    requires,
-    includes
-  } = recommendation;
+  const { id, languages, title, type, url, hidden, requires } = recommendation;
 
   return {
     id,
@@ -158,10 +148,8 @@ export function toSerializableRecommendation(
     title,
     type,
     url,
-    mv2URL,
     hidden,
-    requires,
-    includes
+    requires
   };
 }
 

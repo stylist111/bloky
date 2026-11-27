@@ -461,6 +461,12 @@ describe("EWE.subscriptions", function() {
       expect(getHiddenTitles()).toEqual([subEasylistGermanyLive.title]);
     });
 
+    it("hides the language-only lists before the preferences are loaded", function() {
+      delete prefs.language_only_filter_lists;
+
+      expect(getHiddenTitles()).toEqual([subEasylistGermanyLive.title]);
+    });
+
     it("hides the combined lists once the installation uses language-only lists", function() {
       prefs.language_only_filter_lists = "default";
 
@@ -469,22 +475,6 @@ describe("EWE.subscriptions", function() {
 
     it("returns the hidden lists too", function() {
       expect(subscriptions.getRecommendations()).toHaveLength(6);
-    });
-
-    it("returns the lists that a list includes", function() {
-      const combined = subscriptions.getRecommendations()
-        .find(({id}) => id == subEasylistPlusGermanyLive.id);
-
-      expect(combined.includes).toEqual(subEasylistPlusGermanyLive.includes);
-    });
-
-    it("returns the lists that a list includes on Manifest V2", function() {
-      delete env.browser.declarativeNetRequest;
-
-      const combined = subscriptions.getRecommendations()
-        .find(({id}) => id == subEasylistPlusGermanyLive.id);
-
-      expect(combined.includes).toEqual(subEasylistPlusGermanyLive.includes);
     });
   });
 
@@ -602,6 +592,14 @@ describe("EWE.subscriptions", function() {
       expect(getAddedURLs()).toEqual(urlsOf(listeFR));
     });
 
+    it("doesn't add the required lists before the preferences are loaded", async function() {
+      delete prefs.language_only_filter_lists;
+
+      await subscriptions.add(listeFR.url);
+
+      expect(getAddedURLs()).toEqual(urlsOf(listeFR));
+    });
+
     it("adds the required lists on their MV2 URLs on Manifest V2", async function() {
       delete env.browser.declarativeNetRequest;
       const mv2URLOf = ({url}) => url.replace("/v3/full", "");
@@ -663,6 +661,203 @@ describe("EWE.subscriptions", function() {
       expect(error).not.toBeInstanceOf(AggregateError);
       expect(error.message).toContain(DNR_ERROR);
       expect(enabledRulesets).toEqual([listeFR.id, listeAR.id]);
+    });
+
+    describe("with a list that combines others", function() {
+      const combined = listeARPlusListeFRPlusEasylist;
+      // Not among the recommendations, like after the combined lists are no
+      // longer bundled
+      const listeFRPlusEasylistURL = `${LIST_URL}/liste_fr+easylist.txt`;
+
+      it("adds the lists it includes instead", async function() {
+        await subscriptions.add(combined.url, {reason: "admin_policy"});
+
+        expect(getAddedURLs()).toEqual(
+          urlsOf(subEasylistLive, listeFR, listeAR)
+        );
+        expect(enabledRulesets).toEqual(
+          [subEasylistLive.id, listeFR.id, listeAR.id]
+        );
+        expect(await getLedger()).toEqual({
+          [subEasylistLive.url]: entry("enabled", "admin_policy"),
+          [listeFR.url]: entry("enabled", "admin_policy"),
+          [listeAR.url]: entry("enabled", "admin_policy")
+        });
+      });
+
+      it("passes only the reason on to the lists it includes", async function() {
+        const homepage = "https://example.com/";
+
+        await subscriptions.add(combined.url, {
+          title: combined.title, homepage, privileged: true,
+          reason: "user_action"
+        });
+
+        expect(getAddedURLs()).toEqual(
+          urlsOf(subEasylistLive, listeFR, listeAR)
+        );
+        for (const url of urlsOf(subEasylistLive, listeFR, listeAR)) {
+          const {title, homepage: partHomepage, privileged} =
+            subscriptionsByURL.get(url);
+          expect(title).not.toEqual(combined.title);
+          expect(partHomepage).not.toEqual(homepage);
+          expect(privileged).not.toBe(true);
+        }
+      });
+
+      it("adds the lists it includes once it's no longer bundled", async function() {
+        await subscriptions.add(listeFRPlusEasylistURL);
+
+        expect(getAddedURLs()).toEqual(urlsOf(subEasylistLive, listeFR));
+      });
+
+      it("adds the lists it includes also if it's added itself", async function() {
+        env.setFilterStorageSubscriptions(
+          [subscriptionsByURL.get(combined.url)]
+        );
+
+        await subscriptions.add(combined.url);
+
+        expect(getAddedURLs()).toEqual(
+          urlsOf(combined, subEasylistLive, listeFR, listeAR)
+        );
+      });
+
+      it("leaves the lists it includes alone that are added already", async function() {
+        const listeFRSubscription = subscriptionsByURL.get(listeFR.url);
+        listeFRSubscription.disabled = true;
+        env.setFilterStorageSubscriptions([listeFRSubscription]);
+
+        await subscriptions.add(listeFRPlusEasylistURL, {reason: "user_action"});
+
+        expect(listeFRSubscription.disabled).toBe(true);
+        expect(getAddedURLs()).toEqual(urlsOf(listeFR, subEasylistLive));
+        expect(enabledRulesets).toEqual([subEasylistLive.id]);
+        expect(await getLedger()).toEqual({
+          [subEasylistLive.url]: entry("enabled", "user_action")
+        });
+      });
+
+      it("adds the combined list itself if a list it includes isn't bundled", async function() {
+        env.setRecommendations(recommended.filter(each => each !== listeAR));
+
+        await subscriptions.add(combined.url);
+
+        expect(getAddedURLs()).toEqual(urlsOf(combined));
+      });
+
+      it("enables a disabled EasyList when it adds the language list", async function() {
+        const easylist = subscriptionsByURL.get(subEasylistLive.url);
+        easylist.disabled = true;
+        env.setFilterStorageSubscriptions([easylist]);
+
+        await subscriptions.add(listeFRPlusEasylistURL, {reason: "user_action"});
+
+        expect(easylist.disabled).toBe(false);
+        expect(getAddedURLs()).toEqual(urlsOf(subEasylistLive, listeFR));
+        expect(await getLedger()).toEqual({
+          [subEasylistLive.url]: entry("enabled", "user_action"),
+          [listeFR.url]: entry("enabled", "user_action")
+        });
+      });
+
+      it("adds the combined list itself until the installation uses language-only lists", async function() {
+        prefs.language_only_filter_lists = null;
+
+        await subscriptions.add(combined.url);
+
+        expect(getAddedURLs()).toEqual(urlsOf(combined));
+      });
+
+      it("adds the lists it includes on their MV2 URLs on Manifest V2", async function() {
+        delete env.browser.declarativeNetRequest;
+        const mv2URLOf = ({url}) => url.replace("/v3/full", "");
+        env.setRecommendations(recommended.map(recommendation => ({
+          ...recommendation,
+          mv2URL: mv2URLOf(recommendation)
+        })));
+        subscriptionsByURL = new Map(recommended.map(recommendation => [
+          mv2URLOf(recommendation),
+          newSubscription({url: mv2URLOf(recommendation), downloadable: true})
+        ]));
+
+        await subscriptions.add(mv2URLOf(combined));
+
+        expect(getAddedURLs()).toEqual(
+          [subEasylistLive, listeFR, listeAR].map(mv2URLOf)
+        );
+      });
+
+      it("still adds the other lists it includes if one fails", async function() {
+        failEasylistRuleset();
+
+        await expect(subscriptions.add(combined.url))
+          .rejects.toThrow(DNR_ERROR);
+
+        expect(enabledRulesets).toEqual([listeFR.id, listeAR.id]);
+      });
+
+      it("throws the errors of several lists it includes together", async function() {
+        const easylist = subscriptionsByURL.get(subEasylistLive.url);
+        easylist.disabled = true;
+        env.setFilterStorageSubscriptions([easylist]);
+        env.browser.declarativeNetRequest.updateEnabledRulesets =
+          () => Promise.reject(new Error(DNR_ERROR));
+
+        const error = await subscriptions.add(listeFRPlusEasylistURL)
+          .catch(e => e);
+
+        expect(error).toBeInstanceOf(AggregateError);
+        expect(error.errors.length).toBeGreaterThan(1);
+        for (const each of error.errors) {
+          expect(each).not.toBeInstanceOf(AggregateError);
+        }
+      });
+
+      describe("getIncludedSubscriptionURLs()", function() {
+        const getURLs = url => subscriptions.getIncludedSubscriptionURLs(url);
+
+        it("returns the URLs of the lists it includes", function() {
+          expect(getURLs(combined.url)).toEqual(
+            urlsOf(subEasylistLive, listeFR, listeAR)
+          );
+        });
+
+        it("accepts its MV2 URL", function() {
+          expect(getURLs(combined.url.replace("/v3/full", ""))).toEqual(
+            urlsOf(subEasylistLive, listeFR, listeAR)
+          );
+        });
+
+        it("returns nothing for other lists", function() {
+          expect(getURLs(listeAR.url)).toEqual([]);
+          expect(getURLs(`${LIST_URL}/unknown+easylist.txt`)).toEqual([]);
+          expect(getURLs("https://example.com/liste_fr+easylist.txt"))
+            .toEqual([]);
+        });
+
+        it("returns nothing for a URL that isn't a string", function() {
+          expect(getURLs(null)).toEqual([]);
+        });
+
+        it("returns nothing until the installation uses language-only lists", function() {
+          prefs.language_only_filter_lists = null;
+
+          expect(getURLs(combined.url)).toEqual([]);
+        });
+
+        it("returns nothing before the preferences are loaded", function() {
+          delete prefs.language_only_filter_lists;
+
+          expect(getURLs(combined.url)).toEqual([]);
+        });
+
+        it("returns nothing if one of the lists it includes isn't bundled", function() {
+          env.setRecommendations([subEasylistLive, listeFR]);
+
+          expect(getURLs(combined.url)).toEqual([]);
+        });
+      });
     });
 
     describe("enable()", function() {

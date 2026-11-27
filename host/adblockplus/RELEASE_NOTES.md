@@ -1,5 +1,10 @@
 # Unreleased
 
+- On installs that get EasyList and language filter lists separately,
+  subscribing to a language filter list that includes EasyList (for example
+  "EasyList Germany+EasyList"), through a link on a website or by entering its
+  address in the settings, now adds or turns on EasyList and the language
+  filter list on their own instead.
 - Reduced background CPU and memory usage when updating filters, blocked-ad
   counts, and settings by notifying preference listeners directly instead of
   through `browser.storage.onChanged`.

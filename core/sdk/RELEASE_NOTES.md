@@ -33,8 +33,6 @@
   `interrupted:browser_restarted` or `interrupted:same_session` if it stopped
   part way because the browser quit or the extension's background context
   restarted. It will be removed again.
-- `subscriptions.getRecommendations()` now returns the `includes` property of
-  the recommended subscriptions, as documented.
 - Added the `idb_data_loss` client attribute to the CDP and telemetry pings.
   It reports whether the browser deleted and recreated the IndexedDB database
   holding the subscriptions because it found it corrupt, as `none` or
@@ -81,6 +79,18 @@
 
 ## Breaking Changes
 
+- Once `subscriptions.addDefaults()` has picked EasyList plus language-only
+  filter lists for an installation, `subscriptions.add()` no longer adds a
+  filter list that combines a language one with EasyList, such as
+  "EasyList Germany+EasyList". It adds the missing ones among the filter lists
+  that it includes instead, as described below, with the same `reason`.
+  `onAdded` and `has()` don't report the combined list itself. The new
+  `subscriptions.getIncludedSubscriptionURLs()` returns their URLs. Both keep
+  working once the combined filter lists are no longer bundled, so that admin
+  policies naming them are still supported.
+- Removed `includes` from the `Recommendation` type.
+  `subscriptions.getRecommendations()` never returned it. The `includes` of
+  the bundled subscriptions passed to `EWE.start()` is unchanged.
 - Once `subscriptions.addDefaults()` has picked EasyList plus language-only
   filter lists for an installation (also when that's EasyList alone),
   `subscriptions.add()` with a bundled filter list that isn't added yet, and
