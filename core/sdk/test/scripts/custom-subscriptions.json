@@ -124,7 +124,7 @@
     "homepage": "https://acceptableads.com/",
     "url": "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules.txt",
     "mv2_url": "https://easylist-downloads.adblockplus.org/exceptionrules.txt",
-    "diff_url": "https://easylist-downloads.adblockplus.org/v3/diff/exceptionrules/5835bb429e6eff193f3aae322d7cd23c4e32b9e1.json"
+    "diff_url": "https://easylist-downloads.adblockplus.org/v3/diff/exceptionrules/9f185f3a25ffd0d75897e67377680ff243a94efd.json"
   },
   {
     "id": "F12E0801-A00B-49DE-B1E3-52C9C4F90C8C",
@@ -144,7 +144,7 @@
     "homepage": "https://easylist.to/",
     "url": "https://easylist-downloads.adblockplus.org/v3/full/easylist.txt",
     "mv2_url": "https://easylist-downloads.adblockplus.org/easylist.txt",
-    "diff_url": "https://easylist-downloads.adblockplus.org/v3/diff/easylist/5835bb429e6eff193f3aae322d7cd23c4e32b9e1.json"
+    "diff_url": "https://easylist-downloads.adblockplus.org/v3/diff/easylist/9f185f3a25ffd0d75897e67377680ff243a94efd.json"
   },
   {
     "id": "0CD3D105-D3B3-4652-8489-94163DE9A08F",
@@ -182,6 +182,6 @@
     "homepage": "https://gitlab.com/eyeo/anti-cv/abp-filters-anti-cv",
     "url": "https://easylist-downloads.adblockplus.org/v3/full/abp-filters-anti-cv.txt",
     "mv2_url": "https://easylist-downloads.adblockplus.org/abp-filters-anti-cv.txt",
-    "diff_url": "https://easylist-downloads.adblockplus.org/v3/diff/abp-filters-anti-cv/5835bb429e6eff193f3aae322d7cd23c4e32b9e1.json"
+    "diff_url": "https://easylist-downloads.adblockplus.org/v3/diff/abp-filters-anti-cv/9f185f3a25ffd0d75897e67377680ff243a94efd.json"
   }
 ]
