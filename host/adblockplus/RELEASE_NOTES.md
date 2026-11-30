@@ -1,5 +1,6 @@
 # Unreleased
 
+- Updated snippets to 2.20.0
 - Existing installs can now be switched over to the language filter lists
   without EasyList, like new installs. This is rolled out gradually. All
   switched installs are offered those filter lists from then on. While
