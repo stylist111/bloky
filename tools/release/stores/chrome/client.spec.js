@@ -33,14 +33,16 @@ const UPLOAD_URL = `https://chromewebstore.googleapis.com/upload/v2/${NAME}:uplo
 function createClient(responses) {
   const fetchImpl = createFakeFetch(responses);
   const sleep = vi.fn(async () => {});
+  const log = vi.fn();
   const client = createChromeWebStoreClient({
     accessToken: "cws-token",
     publisherId: "pub-123",
     itemId: ITEM_ID,
     fetchImpl,
     sleep,
+    log,
   });
-  return { client, fetchImpl, sleep };
+  return { client, fetchImpl, sleep, log };
 }
 
 function uploadResponse(uploadState, crxVersion) {
@@ -303,6 +305,84 @@ describe("queryMetrics", () => {
 
     expect(error).toBeInstanceOf(StoreOperationError);
     expect(error).toMatchObject({ store: "chrome-web-store", code: "UNKNOWN" });
+    expect(fetchImpl.calls).toHaveLength(2);
+  });
+
+  function quotaResponse(period) {
+    return jsonResponse(
+      {
+        error: {
+          code: 429,
+          message:
+            "Quota exceeded for quota metric 'Item metrics read operations' " +
+            `and limit 'Item metrics read operations per ${period}' of ` +
+            "service 'chromewebstore.googleapis.com'.",
+          status: "RESOURCE_EXHAUSTED",
+        },
+      },
+      { status: 429 },
+    );
+  }
+
+  it("waits a minute and continues when the quota per minute is used up", async () => {
+    const { client, fetchImpl, sleep, log } = createClient([
+      jsonResponse({
+        metricRows: [metricRow(1, "DE", 12)],
+        nextPageToken: "page-2",
+      }),
+      quotaResponse("minute"),
+      jsonResponse({ metricRows: [metricRow(1, "FR", 7)] }),
+    ]);
+
+    const rows = await client.queryMetrics(QUERY);
+
+    expect(rows).toEqual([metricRow(1, "DE", 12), metricRow(1, "FR", 7)]);
+    expect(sleep.mock.calls).toEqual([[60_000]]);
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(
+      fetchImpl.calls.map((call) =>
+        new URL(call.url).searchParams.get("pageToken"),
+      ),
+    ).toEqual([null, "page-2", "page-2"]);
+  });
+
+  it("gives up when the quota per minute stays used up", async () => {
+    const { client, fetchImpl, sleep } = createClient(
+      Array.from({ length: 6 }, () => quotaResponse("minute")),
+    );
+
+    await expect(client.queryMetrics(QUERY)).rejects.toMatchObject({
+      name: "HttpError",
+      status: 429,
+    });
+    expect(fetchImpl.calls).toHaveLength(6);
+    expect(sleep).toHaveBeenCalledTimes(5);
+  });
+
+  it("fails at once when the quota per day is used up", async () => {
+    const { client, fetchImpl, sleep } = createClient([quotaResponse("day")]);
+
+    const error = await client.queryMetrics(QUERY).catch((caught) => caught);
+
+    expect(error).toBeInstanceOf(StoreOperationError);
+    expect(error).toMatchObject({
+      store: "chrome-web-store",
+      code: "QUOTA_EXCEEDED",
+    });
+    expect(error.message).toContain("daily quota");
+    expect(fetchImpl.calls).toHaveLength(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
+  it("still retries a server error while reading metrics", async () => {
+    const { client, fetchImpl } = createClient([
+      textResponse("unavailable", { status: 503 }),
+      jsonResponse({ metricRows: [metricRow(1, "DE", 12)] }),
+    ]);
+
+    const rows = await client.queryMetrics(QUERY);
+
+    expect(rows).toEqual([metricRow(1, "DE", 12)]);
     expect(fetchImpl.calls).toHaveLength(2);
   });
 

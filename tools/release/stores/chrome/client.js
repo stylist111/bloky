@@ -19,7 +19,9 @@
 //
 // See https://developer.chrome.com/docs/webstore/api/reference/rest
 
-import { StoreOperationError } from "../lib/errors.js";
+import { setTimeout as delay } from "timers/promises";
+
+import { HttpError, StoreOperationError } from "../lib/errors.js";
 import { pickHttpOptions, readJson, request } from "../lib/http.js";
 import { requireOptions } from "../lib/options.js";
 import { pollUntil } from "../lib/poll.js";
@@ -28,6 +30,13 @@ const API_ROOT = "https://chromewebstore.googleapis.com";
 
 // Largest page the store returns
 const METRICS_PAGE_SIZE = 1000;
+
+// The store limits how many metrics pages a Google Cloud project reads, per
+// minute and per day. On 2026-11-30 the limits were 100 and 200. The limit
+// per minute is over after a minute at most, so waiting helps. The limit per
+// day only resets at midnight Pacific Time.
+const METRICS_QUOTA_WAIT_MS = 60_000;
+const METRICS_QUOTA_WAITS = 5;
 
 /**
  * States of a package upload.
@@ -117,6 +126,8 @@ export const UploadState = Object.freeze({
  *   dashboard.
  * @param {string} options.itemId Extension ID, e.g.
  *   `cfhdojbkjhnklbpkdaibdccddilifddb`.
+ * @param {(message: string) => void} [options.log] Reports waits for the
+ *   metrics quota. Defaults to printing to stdout.
  * @returns {ChromeWebStoreClient} Client bound to that item.
  * @throws {TypeError} If an option is missing.
  */
@@ -126,8 +137,14 @@ export function createChromeWebStoreClient(options) {
     ["accessToken", "publisherId", "itemId"],
     "createChromeWebStoreClient",
   );
-  const { accessToken, publisherId, itemId } = options;
+  const {
+    accessToken,
+    publisherId,
+    itemId,
+    log = console.log, // allow-console
+  } = options;
   const httpOptions = pickHttpOptions(options);
+  const sleep = httpOptions.sleep ?? delay;
   const name =
     `publishers/${encodeURIComponent(publisherId)}` +
     `/items/${encodeURIComponent(itemId)}`;
@@ -255,8 +272,50 @@ export function createChromeWebStoreClient(options) {
     return result;
   }
 
+  // Reads one page of metrics. When the quota per minute is used up, this
+  // waits a minute and asks again. When the quota per day is used up, asking
+  // again can't help, so it fails at once.
+  async function requestMetricsPage(url) {
+    for (let waits = 0; ; waits++) {
+      try {
+        return await request(url, {
+          ...httpOptions,
+          headers: authorization,
+          // The usual retries come within seconds, too soon for either quota
+          shouldRetry: (error) => error.status !== 429,
+        });
+      } catch (error) {
+        if (!(error instanceof HttpError) || error.status !== 429) {
+          throw error;
+        }
+        if (/per day/i.test(error.body)) {
+          throw new StoreOperationError({
+            store: "chrome-web-store",
+            code: "QUOTA_EXCEEDED",
+            message:
+              "The daily quota for reading metrics is used up. It resets " +
+              "at midnight Pacific Time. Run the job again after that.",
+            details: error.body,
+          });
+        }
+        if (waits >= METRICS_QUOTA_WAITS) {
+          throw error;
+        }
+        log(
+          "The quota for reading metrics is used up for this minute. " +
+            `Trying again in ${METRICS_QUOTA_WAIT_MS / 1000} s.`,
+        );
+        await sleep(METRICS_QUOTA_WAIT_MS);
+      }
+    }
+  }
+
   /**
    * Reads the item's daily metrics, following every page of the result.
+   *
+   * The store limits how many pages can be read per minute and per day. If
+   * the limit per minute is reached, this waits a minute and tries the page
+   * again, up to 5 times.
    *
    * @see https://developer.chrome.com/docs/webstore/api/reference/rest/v2/publishers.items/queryMetrics
    *
@@ -267,7 +326,8 @@ export function createChromeWebStoreClient(options) {
    * @throws {import("../lib/errors.js").HttpError} If the store rejects the
    *   query.
    * @throws {StoreOperationError} With code `UNKNOWN` if the store returns
-   *   the same page token twice, which would never end.
+   *   the same page token twice, which would never end. With code
+   *   `QUOTA_EXCEEDED` if the quota per day is used up.
    */
   async function queryMetrics(query) {
     requireOptions(query, ["metrics", "firstDate", "lastDate"], "queryMetrics");
@@ -287,9 +347,8 @@ export function createChromeWebStoreClient(options) {
     const rows = [];
     const seenTokens = new Set();
     for (;;) {
-      const response = await request(
+      const response = await requestMetricsPage(
         `${API_ROOT}/v2/${name}:queryMetrics?${params}`,
-        { ...httpOptions, headers: authorization },
       );
       const page = await readJson(response);
       rows.push(...(page?.metricRows ?? []));

@@ -138,6 +138,23 @@ describe("request", () => {
     expect(fetchImpl.calls).toHaveLength(2);
   });
 
+  it("doesn't retry when shouldRetry says no", async () => {
+    const fetchImpl = createFakeFetch([
+      textResponse("throttled", { status: 429 }),
+    ]);
+    const sleep = noSleep();
+    const shouldRetry = vi.fn(() => false);
+
+    const error = await request(URL, { fetchImpl, sleep, shouldRetry }).catch(
+      (caught) => caught,
+    );
+
+    expect(error).toBeInstanceOf(HttpError);
+    expect(shouldRetry).toHaveBeenCalledWith(error);
+    expect(fetchImpl.calls).toHaveLength(1);
+    expect(sleep).not.toHaveBeenCalled();
+  });
+
   it("retries network errors for idempotent requests", async () => {
     const fetchImpl = createFakeFetch([
       new TypeError("fetch failed"),

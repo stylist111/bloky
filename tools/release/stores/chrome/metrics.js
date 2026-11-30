@@ -293,6 +293,7 @@ export async function fetchChromeWebStoreMetrics(options) {
     accessToken,
     publisherId: product.publisherId,
     itemId: product.itemId,
+    log,
   });
 
   const metricsRows = [];

@@ -58,6 +58,9 @@ import { HttpError } from "./errors.js";
  *   implementation to use.
  * @property {Partial<RetryOptions>} [retry] Overrides for `DEFAULT_RETRY`.
  * @property {(ms: number) => Promise<void>} [sleep] Waits between retries.
+ * @property {(error: HttpError) => boolean} [shouldRetry] Called before a
+ *   failed response is retried. Returning `false` throws the error at once,
+ *   for callers that handle a status themselves.
  */
 
 /**
@@ -116,6 +119,7 @@ export async function request(url, options = {}) {
     idempotent = method === "GET",
     fetchImpl = globalThis.fetch,
     sleep = delay,
+    shouldRetry = () => true,
   } = options;
   const retry = { ...DEFAULT_RETRY, ...options.retry };
   const retries = Math.max(0, retry.retries);
@@ -152,7 +156,11 @@ export async function request(url, options = {}) {
       body: await readErrorBody(response),
     });
 
-    if (isLastAttempt || !isRetryableStatus(response.status, idempotent)) {
+    if (
+      isLastAttempt ||
+      !isRetryableStatus(response.status, idempotent) ||
+      !shouldRetry(error)
+    ) {
       throw error;
     }
 

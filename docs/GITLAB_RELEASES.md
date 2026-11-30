@@ -148,6 +148,15 @@ To fill in older days, set `CHROME_WEB_STORE_METRICS_DAYS` on the schedule to
 the number of days to read, run the schedule once by hand, and remove the
 variable again. Without it the job reads the last 7 days.
 
+The store limits how many pages of metrics the `eyeo-extensions` project can
+read: 100 per minute and 200 per day, as seen on 30 November 2026. Both hosts
+share these limits. A normal run reads about 35 pages for both hosts, and a
+run over 35 days reads more than 100. When the limit per minute is reached,
+the job waits a minute and tries the page again, up to 5 times. When the limit
+per day is reached, the job fails with `QUOTA_EXCEEDED`, and reading works
+again after midnight Pacific Time. So fill in at most about a month per day,
+and don't run a failed job again on the same day.
+
 ## Troubleshooting
 
 | The error mentions                            | Likely cause                                                           |
@@ -158,4 +167,5 @@ variable again. Without it the job reads the last 7 days.
 | `chromewebstore.googleapis.com` (403)         | The service account isn't added to the publisher                       |
 | `storage.googleapis.com` (403)                | The metrics job's writer account can't write to the bucket             |
 | `contains version X, but Y is being released` | The release has the wrong build; don't upload it                       |
+| `[chrome-web-store] QUOTA_EXCEEDED`           | The day's metrics quota is used up; run it again the next day          |
 | `[chrome-web-store] FAILED`                   | The store rejected the package; check the developer dashboard          |
