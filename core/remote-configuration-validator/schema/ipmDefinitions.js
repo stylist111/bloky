@@ -18,6 +18,7 @@
 const requiredBaseProperties = {
   cohort: { type: "string" },
   command_name: { type: "string" },
+  holdout_exempt: { type: "boolean" },
   ipm_id: { type: "string" },
   version: { type: "integer" },
 };

@@ -1,5 +1,10 @@
 # Unreleased
 
+# 0.21.0
+
+- IPM commands accept an optional `holdout_exempt` boolean, to send a message
+  to installs in the IPM holdout group.
+
 # 0.20.0
 
 - Added support for the `newTabsSeen`, `onPageDialogsSeen`,
