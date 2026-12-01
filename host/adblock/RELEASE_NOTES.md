@@ -1,5 +1,7 @@
 # Unreleased
 
+# 6.56.0 - 2026-12-01
+
 - Installs in the IPM holdout experiment group no longer receive in-product
   messages, unless a message is marked as exempt.
 - Updated snippets to 2.20.0
