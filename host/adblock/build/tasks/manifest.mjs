@@ -35,14 +35,14 @@ async function editManifest(dataParam, version, channel, target, extensionId) {
   data.version = version;
 
   if (target === "chrome") {
-    delete data.applications;
+    delete data.browser_specific_settings;
     delete data.content_security_policy;
   }
 
   if (target === "firefox") {
     const gecko = {};
-    gecko.strict_min_version = data.applications.gecko.strict_min_version;
-    gecko.id = extensionId || data.applications.gecko.id;
+    gecko.strict_min_version = data.browser_specific_settings.gecko.strict_min_version;
+    gecko.id = extensionId || data.browser_specific_settings.gecko.id;
 
     delete data.storage;
     delete data.minimum_chrome_version;
@@ -54,7 +54,7 @@ async function editManifest(dataParam, version, channel, target, extensionId) {
       (p) => !firefoxUnsupportedOptionalPermissions.includes(p),
     );
 
-    data.applications.gecko = gecko;
+    data.browser_specific_settings.gecko = gecko;
 
     delete data.externally_connectable;
 

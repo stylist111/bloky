@@ -86,7 +86,7 @@ Dropping support for a browser version for a given host extension means:
 
 - Updating the minimum supported browser version in the manifest.json file.
   - Chrome / Microsoft Edge / Yandex Browser: "minimum_chrome_version"
-  - Firefox / Firefox for Android: "applications" > "gecko" > "strict_min_version"
+  - Firefox / Firefox for Android: "browser_specific_settings" > "gecko" > "strict_min_version"
   - Opera: "minimum_opera_version"
 - Updating the .browserslistrc file.
 - Updating versions in CI configuration.

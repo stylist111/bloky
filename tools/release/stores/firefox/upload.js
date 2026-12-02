@@ -51,7 +51,6 @@ import { retryStep } from "../lib/poll.js";
  * warning needs a person to look at it before the version is submitted.
  */
 const ACCEPTED_WARNINGS = [
-  /Use "browser_specific_settings" instead of "applications"/,
   /The "data_collection_permissions" property is missing/,
   /Unsafe assignment to innerHTML/,
   /The Function constructor is eval/,
