@@ -458,6 +458,22 @@ defaults.lastBlockthroughTagDate = 0;
 defaults.lastBaitBlockedDate = 0;
 
 /**
+ * URL of the Acceptable Ads subscription that was removed by the Acceptable
+ * Ads experiment, so that it can be added back when the experiment ends
+ *
+ * @type {string}
+ */
+defaults.aa_experiment_removed_url = "";
+
+/**
+ * Whether the user turned Acceptable Ads back on while being in the
+ * Acceptable Ads experiment
+ *
+ * @type {boolean}
+ */
+defaults.aa_experiment_user_restored = false;
+
+/**
  * UTC days (days since the epoch) on which something was blocked, covering
  * the last 28 days. Stays on the device; only the count is used as a fact.
  *

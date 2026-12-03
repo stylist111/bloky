@@ -1,5 +1,8 @@
 # Unreleased
 
+- Added support for an experiment that turns off Acceptable Ads for a group of
+  users who have it turned on. Acceptable Ads is turned back on when the
+  experiment ends, unless the user changed it themselves in the meantime.
 - Pages opened by in-product campaigns no longer receive experiment and cohort
   information from users who opted out of data collection.
 

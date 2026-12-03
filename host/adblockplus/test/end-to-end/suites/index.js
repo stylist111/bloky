@@ -28,6 +28,7 @@ import optionsPageFL from "./options-page/filter-lists.js";
 import optionsPageDataCollection from "./options-page/data-collection.js";
 import extensionState from "./options-page/extension-state.js";
 import filterExperiments from "./options-page/filter-experiments.js";
+import acceptableAdsExperiment from "./options-page/acceptable-ads-experiment.js";
 import popupPage from "./popup-page.js";
 import popupAiSummaries from "./popup-ai-summaries.js";
 import uninstallDefault from "./smoke/uninstall-default.js";
@@ -73,6 +74,7 @@ export default () => {
       describe("Data Collection", optionsPageDataCollection);
       describe("Extension State", extensionState);
       describe("Filter Experiments", filterExperiments);
+      describe("Acceptable Ads Experiment", acceptableAdsExperiment);
     });
 
     describe("Eyeometry", eyeometry);
