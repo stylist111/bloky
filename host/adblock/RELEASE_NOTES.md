@@ -1,5 +1,8 @@
 # Unreleased
 
+- Pages opened by in-product campaigns no longer receive experiment and cohort
+  information from users who opted out of data collection.
+
 # 6.56.0 - 2026-12-01
 
 - Installs in the IPM holdout experiment group no longer receive in-product

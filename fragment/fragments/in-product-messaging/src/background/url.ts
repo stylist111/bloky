@@ -57,6 +57,7 @@ export function createSafeOriginUrl(url: string): string | null {
 
 /**
  * Adds search params from the split experiment framework to the given URL.
+ * The params are left out if the user opted out of data collection.
  *
  * @param url The URL to add the params to
  * @returns The URL with the added params if the given URL is a valid URL,
@@ -73,6 +74,10 @@ export async function addExperimentsSearchParams(
     return null;
   }
 
+  if (await getStartInfo().isOptedOut()) {
+    return extendedUrl.href;
+  }
+
   extendedUrl.searchParams.append(
     ExperimentSearchParameterKeys.revision,
     (await ewe.remoteConfig.getRevisionId()) ?? noRevisionId,
@@ -87,6 +92,7 @@ export async function addExperimentsSearchParams(
 
 /**
  * Adds cohorts assignments as a search param "ca" to the given URL.
+ * The param is left out if the user opted out of data collection.
  *
  * @param url The URL to add the params to
  * @returns The URL with the added params if the given URL is a valid URL,
@@ -101,6 +107,10 @@ export async function addCohortAssignmentsSearchParam(
     extendedUrl = new URL(url);
   } catch (ex) {
     return null;
+  }
+
+  if (await getStartInfo().isOptedOut()) {
+    return extendedUrl.href;
   }
 
   extendedUrl.searchParams.append(
