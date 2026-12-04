@@ -383,12 +383,15 @@ describe("Cohorts", function() {
       }, countryCode);
       await EWE.cohorts.sync();
 
-      const snapshotLog = getConsoleLogs().find(
-        args => args.includes("facts_snapshot")
-      );
-      const snapshot = snapshotLog[snapshotLog.length - 1];
-      expect(snapshot.newTabsSeen).toBeGreaterThan(0);
-      expect(snapshot).not.toHaveProperty("lastNewTabSeenDate");
+      await waitForAssertion(() => {
+        const snapshotLog = getConsoleLogs().find(
+          args => args.includes("facts_snapshot")
+        );
+        expect(snapshotLog).toBeDefined();
+        const snapshot = snapshotLog[snapshotLog.length - 1];
+        expect(snapshot.newTabsSeen).toBeGreaterThan(0);
+        expect(snapshot).not.toHaveProperty("lastNewTabSeenDate");
+      });
     });
 
     it("does not send the event if too early", async function() {
