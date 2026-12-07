@@ -57,7 +57,7 @@
     "webextension-polyfill": "*"
   },
   "devDependencies": {
-    "@eyeo/filterlists": "1.0.109",
+    "@eyeo/filterlists": "1.0.110",
     "@eyeo/get-browser-binary": "0.27.0",
     "@eyeo/snippets": "2.20.0",
     "@eyeo/test-utils": "*",
