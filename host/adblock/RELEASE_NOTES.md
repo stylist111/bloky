@@ -1,5 +1,10 @@
 # Unreleased
 
+- Image Swap no longer logs an error for every fixed-position element on a
+  page. Fixed-position elements are still never replaced.
+- Distraction Control reports now include when the Distraction Control filter
+  list was last updated.
+
 # 6.57.0 - 2026-12-08
 
 - Pages opened by in-product campaigns no longer receive experiment and cohort

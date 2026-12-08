@@ -22,7 +22,6 @@ import { contentTypes } from "@eyeo/webext-ad-filtering-solution/adblockpluscore
 import * as ewe from "@eyeo/webext-ad-filtering-solution";
 import { EventEmitter } from "../../adblockplusui/adblockpluschrome/lib/events";
 import { SKINNYTALL, SKINNYWIDE, TALL, WIDE } from "./image-sizes-map";
-import SubscriptionAdapter from "../subscriptionadapter";
 import CustomChannel from "./custom-channel";
 import CatsChannel from "./cat-channel";
 import DogsChannel from "./dog-channel";
@@ -203,16 +202,9 @@ export class Channels {
     if (!getSettings().picreplacement) {
       return undefined;
     }
-    // if the element to be replace is 'fixed' in position, it may make for bad pic
-    // replacement element.
+    // Fixed-position elements are never replaced: they make for bad pic replacement.
     if (opts.position === "fixed") {
-      const subscription1 = SubscriptionAdapter.getUrlFromId("antisocial");
-      const subscription2 = SubscriptionAdapter.getUrlFromId("annoyances");
-      for (const sub of SubscriptionAdapter.getSubscriptionsMinusText()) {
-        if (sub.url === subscription1 || sub.url === subscription2) {
-          return undefined;
-        }
-      }
+      return undefined;
     }
 
     const heightLowRange = opts.height;

@@ -21,7 +21,7 @@
 import { TELEMETRY } from "../telemetry/background";
 import SubscriptionAdapter from "../subscriptionadapter";
 
-const sendDCReport = function (url, type, id) {
+const sendDCReport = async function (url, type, id) {
   if (!url || !type) {
     return;
   }
@@ -35,10 +35,14 @@ const sendDCReport = function (url, type, id) {
     version: browser.runtime.getManifest().version,
   };
   if (id) {
-    const subs = SubscriptionAdapter.getSubscriptionsMinusText();
-    if (subs && subs[id]) {
-      const lastUpdate = subs[id].lastDownload || 0;
-      reportData.filterListLastUpdate = new Date(lastUpdate * 1000);
+    try {
+      const subs = await SubscriptionAdapter.getSubscriptionsMinusText();
+      if (subs && subs[id]) {
+        const lastUpdate = subs[id].lastDownload || 0;
+        reportData.filterListLastUpdate = new Date(lastUpdate * 1000);
+      }
+    } catch (error) {
+      log("failed to get subscriptions for DC report: ", error);
     }
   }
   const formData = new FormData();
