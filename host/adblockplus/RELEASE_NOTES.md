@@ -1,5 +1,7 @@
 # Unreleased
 
+# 4.55.0 - 2026-12-08
+
 - Added support for an experiment that turns off Acceptable Ads for a group of
   users who have it turned on. Acceptable Ads is turned back on when the
   experiment ends, unless the user changed it themselves in the meantime.

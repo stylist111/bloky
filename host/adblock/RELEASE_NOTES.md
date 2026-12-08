@@ -1,5 +1,7 @@
 # Unreleased
 
+# 6.57.0 - 2026-12-08
+
 - Pages opened by in-product campaigns no longer receive experiment and cohort
   information from users who opted out of data collection.
 
