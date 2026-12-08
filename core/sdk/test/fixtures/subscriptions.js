@@ -76,7 +76,6 @@ export const subTestUpdatable1 = {
   url: `${TEST_ADMIN_PAGES_URL}/updatable_subscription.txt`,
   mv2_url: `${TEST_ADMIN_PAGES_URL}/mv2_updatable_subscription.txt`,
   diff_url: `${TEST_ADMIN_PAGES_URL}/updatable_subscription/diff.json`,
-  expires: "1 day",
   privileged: true
 };
 

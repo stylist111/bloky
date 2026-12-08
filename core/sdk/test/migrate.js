@@ -21,7 +21,7 @@ import browser from "webextension-polyfill";
 import {TEST_PAGES_URL} from "@eyeo/test-utils/sdk-urls";
 import {isMV3, Page, expectElemHideHidden} from "./utils.js";
 import {subAntiCVLocal, subTestCustom1, subEasylistLive,
-        subEasylistPlusGermanyLive} from "./fixtures/subscriptions.js";
+        subTestCustom3} from "./fixtures/subscriptions.js";
 import {wait} from "./polling.js";
 import {EWE} from "./messaging.js";
 import {updateExtensionFiles, reloadExtension} from "./mocha/mocha-runner.js";
@@ -74,8 +74,8 @@ describe(`MV2 MV3 migrate (${phase}) [runner-only]`, function() {
       // but do serve /subscription.txt on localhost.
       await EWE.subscriptions.add(subTestCustom1.mv2_url);
       await EWE.subscriptions.add(subEasylistLive.mv2_url);
-      await EWE.subscriptions.add(subEasylistPlusGermanyLive.mv2_url);
-      await EWE.subscriptions.disable(subEasylistPlusGermanyLive.mv2_url);
+      await EWE.subscriptions.add(subTestCustom3.mv2_url);
+      await EWE.subscriptions.disable(subTestCustom3.mv2_url);
 
       let subs = await EWE.subscriptions.getSubscriptions();
       expect(subs).toEqual(expect.arrayContaining([
@@ -90,7 +90,7 @@ describe(`MV2 MV3 migrate (${phase}) [runner-only]`, function() {
           enabled: true
         }),
         expect.objectContaining({
-          url: subEasylistPlusGermanyLive.mv2_url,
+          url: subTestCustom3.mv2_url,
           updatable: true,
           enabled: false
         })
@@ -129,7 +129,7 @@ describe(`MV2 MV3 migrate (${phase}) [runner-only]`, function() {
         enabled: true
       }),
       expect.objectContaining({
-        url: subEasylistPlusGermanyLive.url,
+        url: subTestCustom3.url,
         updatable: false, // no `diff_url` provided
         enabled: false
       })
@@ -146,14 +146,14 @@ describe(`MV2 MV3 migrate (${phase}) [runner-only]`, function() {
     expect(ledger).toEqual(expect.objectContaining({
       [subTestCustom1.mv2_url]: migrated,
       [subEasylistLive.mv2_url]: migrated,
-      [subEasylistPlusGermanyLive.mv2_url]: migrated,
+      [subTestCustom3.mv2_url]: migrated,
       [subTestCustom1.url]: {state: "enabled", reason: "migration",
                              ts: expect.any(Number)},
       [subEasylistLive.url]: {state: "enabled", reason: "migration",
                               ts: expect.any(Number)},
-      [subEasylistPlusGermanyLive.url]: {state: "disabled",
-                                         reason: "migration",
-                                         ts: expect.any(Number)}
+      [subTestCustom3.url]: {state: "disabled",
+                             reason: "migration",
+                             ts: expect.any(Number)}
     }));
   });
 

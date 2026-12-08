@@ -154,13 +154,12 @@ describe(`Update (${phase}) [runner-only]`, function() {
     const hasJapaneseSubscription = (await EWE.testing._getDefaultSubscriptions("ja")).hasCurrentLang;
     expect(hasJapaneseSubscription).toBeTruthy();
 
+    // A subscription expires after twice its update interval: 20 hours with
+    // the updated "10 hours", 2 days with the bundled "1 days".
     const currentTimeInSeconds = Math.floor(Date.now() / 1000);
     const ONE_DAY_IN_SECONDS = MILLIS_IN_DAY / MILLIS_IN_SECOND;
-    const twoDaysInTheFutureInSeconds = currentTimeInSeconds +
-       2 * ONE_DAY_IN_SECONDS;
-
     expect(updatedSubscription.expires).toBeLessThanOrEqual(
-      twoDaysInTheFutureInSeconds);
+      currentTimeInSeconds + ONE_DAY_IN_SECONDS);
   });
 
   it("updates the subscription filter text when updating the extension [mv3-only]", async function() {

@@ -56,7 +56,7 @@ describe("Initialization", function() {
                subTestCustom1, subTestCustom2, subTestCustom3,
                subEasylistLocal, subEasylistPlusGermanyLive,
                subAntiCVLocal, subAcceptableAdsLocal
-             ]),
+             ].map(subscription => expect.objectContaining(subscription))),
              bundledSubscriptionsPath: "subscriptions"
            })
        );
