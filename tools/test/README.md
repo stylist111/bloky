@@ -60,8 +60,8 @@ Used to run E2E tests in hosts and fragments.
 
 ## SDK runner
 
-Used to run functional and performance tests in the SDK. Also used by the
-extension benchmark tool.
+Used to run functional tests in the SDK. Also used by the performance tests
+and the extension benchmark tool.
 
 ## Extension benchmark
 
@@ -93,3 +93,66 @@ npm run -w @eyeo/test-utils extension-benchmark -- {chromium|chrome|edge} [versi
 ```
 
 Results get stored in `tools/test/extension-benchmark/results/`.
+
+## Performance tests
+
+Lighthouse checks of the SDK's test extension and of the host extensions
+against a baseline. Only the MV3 builds are tested.
+
+The extensions have to be built first (`npm run build` in the repository
+root).
+
+```sh
+npm run -w @eyeo/test-utils test:performance -- {chromium|chrome|edge} [version] [--extension={performance|adblock|adblockplus}] [--forceHeadful] [--slow] [--saveBaseline]
+```
+
+Positionals:
+
+- `{chromium|chrome|edge}`: the browser to run. Firefox is not supported.
+- `version`: a full browser version or a channel, for example `beta`. The
+  default is `latest`.
+
+Options:
+
+- `--extension`: the extension to test.
+
+  - `performance` (default): the SDK's own test extension.
+  - `adblock` and `adblockplus`: the development builds of the host
+    extensions. The hostnames of the telemetry and CDP servers, in production
+    and on stage, and those of the extensions' welcome pages do not resolve in
+    the test browser, so that nothing is sent to them even by a build that has
+    telemetry endpoints. The extensions still contact their own servers, for
+    example to update their filter lists.
+
+  More extensions can be added in `performance/extensions.js`. They have to
+  expose the SDK as `EWE` or `ewe` in their service worker.
+
+- `--forceHeadful`: shows the browser window. The browser runs headless by
+  default.
+- `--slow` (`performance` only): uses a copy of the SDK's test
+  extension whose content scripts are made slower on purpose. The checks are
+  expected to fail with it.
+- `--saveBaseline` (`performance` only): runs lighthouse 20 times per URL and
+  writes the baseline file in `core/sdk/test/performance/`, instead of running
+  the checks. The file is `baseline_docker.json` in the test Docker image and
+  `baseline_local.json` elsewhere.
+
+Every extension is checked against the baseline of the `performance`
+extension, so that the result shows what a host extension adds to the SDK. How
+the limits are computed from the baseline is described in the
+[SDK testing docs](../../core/sdk/docs/TESTING.md#lighthouse-checks-math).
+
+The tests end by printing, for every URL, the value of each metric next to its
+baseline, how far it is from it and the highest value it may have.
+
+On the CI each extension is checked in its own pipeline, so the jobs follow
+the changes of a branch:
+
+| Extension     | Job               | Pipeline      | Starts                                |
+| ------------- | ----------------- | ------------- | ------------------------------------- |
+| `performance` | `perf:v3:chrome`  | `sdk`         | automatically                         |
+| `adblock`     | `perf:MV3:chrome` | `adblock`     | manually, and in the nightly pipeline |
+| `adblockplus` | `perf:MV3:chrome` | `adblockplus` | manually, and in the nightly pipeline |
+
+A change in the SDK or in the test utils starts all three pipelines, a change
+in a host extension only the pipeline of that host.

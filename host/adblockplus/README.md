@@ -196,6 +196,19 @@ Optional environment variables:
 - BROWSER: Browser and version to run. The default is "chromium latest".
 - IMAGE_NAME: Name of the docker container. The default is "compliance".
 
+### Performance tests
+
+Performance tests measure the lighthouse metrics of a set of websites with the
+development build of Adblock Plus and check them against the baseline of the SDK.
+
+```sh
+npm run build -- --scope=adblockplus
+npm run -w @eyeo/test-utils test:performance -- {chromium|chrome|edge} --extension=adblockplus
+```
+
+All parameters and options are explained in
+[Performance tests](../../tools/test/README.md#performance-tests).
+
 ### Linting
 
 You can lint all files via `npm run lint` or lint only specific file types:

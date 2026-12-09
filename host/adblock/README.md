@@ -148,6 +148,19 @@ copies them to the `host/adblock/test/end-to-end/screenshots` folder:
 docker cp $(docker ps -aqf ancestor=end-to-end | head -n 1):/extensions/host/adblock/test/end-to-end/screenshots ./host/adblock/test/end-to-end
 ```
 
+### Performance tests
+
+Performance tests measure the lighthouse metrics of a set of websites with the
+development build of AdBlock and check them against the baseline of the SDK.
+
+```sh
+npm run build -- --scope=adblock
+npm run -w @eyeo/test-utils test:performance -- {chromium|chrome|edge} --extension=adblock
+```
+
+All parameters and options are explained in
+[Performance tests](../../tools/test/README.md#performance-tests).
+
 ## Code Style
 
 We use a community code style enforced by [eslint](https://eslint.org) for JavaScript for other files. Additionally, we use [HTMLHint](https://github.com/htmlhint/HTMLHint) for HTML accessibility and standards checking.

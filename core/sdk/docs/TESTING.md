@@ -448,21 +448,12 @@ The performance of the engine is measured using
 To run the performance tests:
 
 ```shell
-npm run -w @eyeo/webext-ad-filtering-solution test:performance -- {2|3} {chromium|chrome|edge} [--forceHeadful] [--slow] [--saveBaseline]
+npm run -w @eyeo/test-utils test:performance -- {chromium|chrome|edge} [--forceHeadful] [--slow] [--saveBaseline]
 ```
 
-The `slow` option (MV3 only) uses a slow performance extension, which contains
-modified content scripts code that has a negative impact on the EWE performance.
-Lighthouse tests are expected to fail when that option is used.
-
-The `saveBaseline` option runs lighthouse several times per URL and saves the
-baseline file, which is the file used by the performance checks to decide if a
-certain metric is higher than the expected performance.
-
-Notes:
-
-- Firefox is not supported by the performance tests.
-- Performance checks are skipped when the `saveBaseline` option is used.
+The tests are part of the shared test utils, which can also run them against
+the host extensions. All parameters and options are explained in
+[Performance tests](../../../tools/test/README.md#performance-tests).
 
 ### Lighthouse checks math
 
@@ -528,14 +519,7 @@ Optional environment variables for the script:
 #### Performance
 
 ```shell
-docker run --shm-size=2g -it -e NODE_OPTIONS="--max-old-space-size=4096" --entrypoint npm functional run -w @eyeo/webext-ad-filtering-solution test:performance -- {2|3} {chromium|chrome|edge} [--slow] [--saveBaseline]
-```
-
-In order to access the screenshots for failing tests run the following command,
-which copies the screenshots to the `<destination>` folder:
-
-```shell
-docker cp $(docker ps -aqf ancestor=functional | head -n 1):/extensions/core/sdk/test/screenshots <destination>
+docker run --shm-size=2g -it -e NODE_OPTIONS="--max-old-space-size=4096" --entrypoint npm functional run -w @eyeo/test-utils test:performance -- {chromium|chrome|edge} [--slow] [--saveBaseline]
 ```
 
 When the `saveBaseline` option is used, please use the following command to

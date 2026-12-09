@@ -40,6 +40,7 @@ stages:
   - check-source
   - compliance
   - end-to-end
+  - performance
 
 ################################################################################
 # Build
@@ -308,3 +309,12 @@ end-to-end:MV3:chrome:beta:
     MANIFEST_VERSION: 3
     BROWSER: chrome
     BROWSER_VERSION: beta
+
+################################################################################
+# Performance tests
+################################################################################
+
+perf:MV3:chrome:
+  extends: .performance-host
+  variables:
+    EXTENSION: adblock

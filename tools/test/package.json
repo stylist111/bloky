@@ -5,7 +5,6 @@
     ".": "./index.js",
     "./driver": "./e2e-runner/driver.js",
     "./sdk-driver": "./sdk-runner/driver.js",
-    "./lighthouse": "./extension-benchmark/lighthouse.js",
     "./extension": "./e2e-runner/extension.js",
     "./sdk-extension": "./sdk-runner/extension.js",
     "./account": "./e2e-runner/account.js",
@@ -32,6 +31,7 @@
     "extension-benchmark": "node extension-benchmark/runner.js",
     "start-host-server": "node test-server/start-host.js",
     "start-sdk-server": "node test-server/start-sdk.js",
+    "test:performance": "node performance/runner.js",
     "test": "echo 'No unit tests in test-utils'"
   }
 }

@@ -47,17 +47,6 @@ const scriptsOutputPerformancePath = path.join(dirname, "scriptsOutput", "perfor
 const rulesetsMV3Path = path.join(scriptsOutputMV3Path, "rulesets", "rulesets.json");
 const rulesetsPerformancePath = path.join(scriptsOutputPerformancePath, "rulesets", "rulesets.json");
 const packageJsonPath = path.join(dirname, "package.json");
-const pollingPath = path.join(dirname, "test", "polling.js");
-
-// Strangely, snippets module only exports index.mjs if you import it using ESM
-// imports, but require.resolve is getting the CJS module path. Snippets does
-// export package.json to all module systems. If we update to Node v20.6.0 or
-// newer, we can replace this with import.meta.resolve.
-const snippetsPath = path.join(
-  require.resolve("@eyeo/snippets/package.json"),
-  "..",
-  "index.mjs"
-);
 const mochaCssPath = require.resolve("mocha/mocha.css");
 
 // Canonical Manifest V2
@@ -75,17 +64,6 @@ const mv2 = {
     page: "options.html"
   },
   outputPath: "test-mv2"
-};
-
-const performanceMV2 = {
-  ...mv2,
-  eweConfigName,
-  ewePath: eweDistPath,
-  background: {scripts: ["ewe-api.js", "background.js", "snippets.js",
-                         "polling.js"]},
-  options: null,
-  outputPath: "performance-mv2",
-  performance: true
 };
 
 // Canonical Manifest V3
@@ -271,7 +249,7 @@ export default (env = {}) => {
   ];
 
   for (let buildVariant of [
-    mv2, mv3, performanceMV2, performanceMV3, slowPerformanceMV3
+    mv2, mv3, performanceMV3, slowPerformanceMV3
   ]) {
     let description = `Manifest version: ${buildVariant.manifestVersion}`;
 
@@ -381,10 +359,7 @@ export default (env = {}) => {
           patterns: [
             {from: "ewe-*", context: buildVariant.ewePath},
             {from: path.join(extensionPerformancePath, "background.js")},
-            {from: path.join(extensionPerformancePath, "status.html")},
-            {from: path.join(extensionPerformancePath, "status.js")},
-            ...buildVariant.manifestVersion >= 3 &&
-            fs.existsSync(scriptsOutputPerformancePath) ?
+            ...fs.existsSync(scriptsOutputPerformancePath) ?
               [{from: scriptsOutputPerformancePath}] : []
           ]
         })];
@@ -394,16 +369,7 @@ export default (env = {}) => {
       name: buildVariant.outputPath,
       dependencies: [buildVariant.eweConfigName],
       mode: "development",
-      entry: buildVariant.performance ? {
-        snippets: {
-          import: snippetsPath,
-          library: {name: "snippets", type: "umd"}
-        },
-        polling: {
-          import: pollingPath,
-          library: {name: "polling", type: "umd"}
-        }
-      } : {
+      entry: buildVariant.performance ? {} : {
         "functional": path.join(extensionFunctionalPath, "functional.js"),
         "reload": path.join(extensionFunctionalPath, "reload-wrap.js"),
         "update": path.join(extensionFunctionalPath, "update-wrap.js"),

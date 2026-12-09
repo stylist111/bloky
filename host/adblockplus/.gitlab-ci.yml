@@ -48,6 +48,7 @@ stages:
   - unit
   - compliance
   - end-to-end
+  - performance
 
 # Pipeline rules
 .always:
@@ -328,3 +329,12 @@ end-to-end:MV3:chrome:beta:
     MANIFEST_VERSION: 3
     BROWSER: chrome
     BROWSER_VERSION: beta
+
+################################################################################
+# Performance tests
+################################################################################
+
+perf:MV3:chrome:
+  extends: .performance-host
+  variables:
+    EXTENSION: adblockplus

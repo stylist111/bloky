@@ -55,3 +55,24 @@ variables:
   interruptible: false
   rules:
     - if: $NIGHTLY_RUN == "true"
+
+# Lighthouse performance tests of a host extension, using the builds of the
+# parent pipeline. Jobs set EXTENSION to the name of the host workspace.
+.performance-host:
+  stage: performance
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  needs:
+    - !reference [.needs-parent-build, needs]
+  # The image installs its own packages
+  cache: []
+  script:
+    - docker build -t performance -f core/sdk/test/dockerfiles/functional.Dockerfile --build-arg BROWSERS="chrome" .
+    - docker run --shm-size=2g -t -e NODE_OPTIONS="--max-old-space-size=4096" --entrypoint npm performance run -w @eyeo/test-utils test:performance -- chrome --extension=$EXTENSION
+  rules:
+    - !reference [.never-run-on-release-branch, rules]
+    - if: $NIGHTLY_RUN == "true"
+      allow_failure: true
+    - when: manual
+      allow_failure: true

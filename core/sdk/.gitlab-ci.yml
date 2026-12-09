@@ -519,12 +519,12 @@ int:safari:
   extends: .functional
   stage: performance
   script:
-    - docker run $DOCKER_OPTIONS -e NODE_OPTIONS="--max-old-space-size=4096" --entrypoint npm $FUNCTIONAL_IMAGE run -w @eyeo/webext-ad-filtering-solution test:performance -- $PARAMS
+    - docker run $DOCKER_OPTIONS -e NODE_OPTIONS="--max-old-space-size=4096" --entrypoint npm $FUNCTIONAL_IMAGE run -w @eyeo/test-utils test:performance -- $PARAMS
 
 perf:v3:chrome:
   extends: .performance
   variables:
-    PARAMS: 3 chrome
+    PARAMS: chrome
 
 perf:save-baseline:v3:chrome:
   extends: .performance
@@ -536,6 +536,6 @@ perf:save-baseline:v3:chrome:
     when: on_success
     expire_in: 1 day
   variables:
-    PARAMS: 3 chrome --saveBaseline
+    PARAMS: chrome --saveBaseline
   rules:
     - if: $SAVE_BASELINE == "true"
