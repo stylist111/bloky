@@ -80,6 +80,17 @@ export async function resetMockServer() {
   await addDefaultMocks();
 }
 
+export async function mockHtml(url, filePath) {
+  await mockServer
+    .forGet(url)
+    .always()
+    .thenFromFile(200, filePath, { "Content-Type": "text/html; charset=utf-8" });
+}
+
+export async function mockJson(url, json) {
+  await mockServer.forGet(url).always().thenJson(200, json);
+}
+
 export async function addMocksForTestPages() {
   await mockServer
     .forGet()

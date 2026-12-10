@@ -19,28 +19,37 @@
 
 import path from "path";
 
-export const repositoryPath = path.resolve(import.meta.dirname, "..", "..", "..");
+const repositoryPath = path.resolve(import.meta.dirname, "..", "..", "..");
 const READY_TIMEOUT_MS = 120000;
 const QUIET_CHECKS = 5;
 const CHECK_INTERVAL_MS = 1000;
 
-// Where builds with telemetry and CDP endpoints send their data, in
-// production and on stage
-const TELEMETRY_HOSTS = [
+/**
+ * Hostnames the extensions contact by themselves, which must not be reached,
+ * so that test runs are not counted as users: where builds with telemetry
+ * and CDP endpoints send their data, in production and on stage, and the
+ * websites of the host extensions. A name can start with a wildcard.
+ */
+export const blockedHosts = [
   "*.telemetry.eyeo.com",
   "*.telemetry.getadblock.com",
   "*.telemetry.adblockplus.org",
   "*.data.eyeo.it",
   "*.internal.eyeo.it",
+  "ping.getadblock.com",
+  "ping-retry.getadblock.com",
+  "log.getadblock.com",
+  "getadblock.com",
+  "welcome.adblockplus.org",
 ];
 
-function hostExtension(name, shortName, blockedHosts) {
+const sdkBaselinePath = path.join(repositoryPath, "core", "sdk", "test", "performance");
+
+function hostExtension(name, shortName) {
   return {
     shortName,
-    getPath() {
-      return path.join(repositoryPath, "host", name, "dist", "devenv", "chrome-mv3");
-    },
-    blockedHosts: [...TELEMETRY_HOSTS, ...blockedHosts],
+    path: path.join(repositoryPath, "host", name, "dist", "devenv", "chrome-mv3"),
+    baselinePath: path.join(repositoryPath, "host", name, "test", "performance"),
   };
 }
 
@@ -49,27 +58,25 @@ function hostExtension(name, shortName, blockedHosts) {
  * builds and expose the SDK in their service worker. Each entry has:
  * - shortName: the `short_name` of its manifest, as the browser shows it in
  *   English
- * - getPath({slow}): the folder of the unpacked extension
- * - blockedHosts: hostnames its code contacts by itself, which must not be
- *   reached, so that test runs are not counted as users. A name can start
- *   with a wildcard.
+ * - path: the folder of the unpacked extension
+ * - baselinePath: the folder of its baseline files
+ * - warning: printed when the tests run against it, if set
  */
 export const extensions = {
   performance: {
     shortName: "EWE Test",
-    getPath({ slow }) {
-      const name = slow ? "slow-performance" : "performance";
-      return path.join(repositoryPath, "core", "sdk", "dist", `${name}-mv3`);
-    },
-    blockedHosts: [],
+    path: path.join(repositoryPath, "core", "sdk", "dist", "performance-mv3"),
+    baselinePath: sdkBaselinePath,
   },
-  adblock: hostExtension("adblock", "AdBlock", [
-    "ping.getadblock.com",
-    "ping-retry.getadblock.com",
-    "log.getadblock.com",
-    "getadblock.com",
-  ]),
-  adblockplus: hostExtension("adblockplus", "Adblock Plus", ["welcome.adblockplus.org"]),
+  // Checked against the baseline of the performance extension
+  "slow-performance": {
+    shortName: "EWE Test",
+    path: path.join(repositoryPath, "core", "sdk", "dist", "slow-performance-mv3"),
+    baselinePath: sdkBaselinePath,
+    warning: "The slow performance extension is being used",
+  },
+  adblock: hostExtension("adblock", "AdBlock"),
+  adblockplus: hostExtension("adblockplus", "Adblock Plus"),
 };
 
 // The SDK is exposed as `EWE` by its test extension and as `ewe` by the host
@@ -77,13 +84,15 @@ export const extensions = {
 function getExtensionState(worker) {
   return worker.evaluate(`(async() => {
     let ewe = globalThis.EWE || globalThis.ewe;
-    let [subscriptions, tabs, rulesets, dynamicRules, storageBytes] = await Promise.all([
-      ewe ? ewe.subscriptions.getSubscriptions() : null,
-      chrome.tabs.query({}),
-      chrome.declarativeNetRequest.getEnabledRulesets(),
-      chrome.declarativeNetRequest.getDynamicRules(),
-      chrome.storage.local.getBytesInUse(null)
-    ]);
+    let [subscriptions, tabs, rulesets, dynamicRules, sessionRules, storageBytes] =
+      await Promise.all([
+        ewe ? ewe.subscriptions.getSubscriptions() : null,
+        chrome.tabs.query({}),
+        chrome.declarativeNetRequest.getEnabledRulesets(),
+        chrome.declarativeNetRequest.getDynamicRules(),
+        chrome.declarativeNetRequest.getSessionRules(),
+        chrome.storage.local.getBytesInUse(null)
+      ]);
     return {
       subscriptions: subscriptions && subscriptions.map(
         ({url, enabled, downloading, downloadStatus}) =>
@@ -91,6 +100,7 @@ function getExtensionState(worker) {
       ),
       rulesets: rulesets.length,
       dynamicRules: dynamicRules.length,
+      sessionRules: sessionRules.length,
       storageBytes,
       tabs: tabs.length,
       loadingTabs: tabs.filter(tab => tab.status == "loading").length
@@ -104,12 +114,13 @@ function isPending({ enabled, downloading, downloadStatus }) {
   return enabled && (downloading || !downloadStatus);
 }
 
-function isReady({ subscriptions, rulesets, loadingTabs }) {
+// Nothing that takes a while without changing the state is under way. A list
+// adds its rules after its download, which the quiet checks wait for.
+function isReady({ subscriptions, loadingTabs }) {
   return (
     subscriptions !== null &&
     subscriptions.length > 0 &&
     !subscriptions.some(isPending) &&
-    rulesets > 0 &&
     loadingTabs === 0
   );
 }
@@ -148,10 +159,10 @@ async function closeOtherTabs(driver) {
 
 /**
  * Waits until an extension that was just loaded can be measured: its filter
- * lists have been downloaded, a ruleset is enabled, and its filter lists,
- * rules, storage and tabs have stopped changing. The tabs the extension
- * opened, like a welcome page, are closed, and the wait starts again so that
- * what closing them triggers is not measured.
+ * lists have been downloaded, and its filter lists, rules, storage and tabs
+ * have stopped changing. The tabs the extension opened, like a welcome page,
+ * are closed, and the wait starts again so that what closing them triggers is
+ * not measured.
  * @param {object} context
  * @param {object} context.driver
  * @param {object} context.worker The attached service worker.

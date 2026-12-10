@@ -1,0 +1,500 @@
+[
+  {
+    "url": "http://allowlisted.test:3000/filter-matches.html?hits=100&repeat=1&sites=5",
+    "baselineMetrics": [
+      {
+        "metric": "sw-calls",
+        "min": 25832,
+        "max": 25832,
+        "average": 25832,
+        "median": 25832
+      },
+      {
+        "metric": "sw-cpu",
+        "min": 44,
+        "max": 56,
+        "average": 52,
+        "median": 53
+      },
+      {
+        "metric": "sw-heap-growth",
+        "min": 8004,
+        "max": 13900,
+        "average": 8845,
+        "median": 8302
+      },
+      {
+        "metric": "sw-messages",
+        "min": 3,
+        "max": 3,
+        "average": 3,
+        "median": 3
+      },
+      {
+        "metric": "sw-session-writes",
+        "min": 8,
+        "max": 8,
+        "average": 8,
+        "median": 8
+      },
+      {
+        "metric": "sw-storage-growth",
+        "min": 83,
+        "max": 84,
+        "average": 84,
+        "median": 84
+      },
+      {
+        "metric": "sw-storage-writes",
+        "min": 5,
+        "max": 5,
+        "average": 5,
+        "median": 5
+      }
+    ]
+  },
+  {
+    "url": "http://site-1.test:3000/filter-matches.html?hits=100&repeat=1",
+    "baselineMetrics": [
+      {
+        "metric": "sw-calls",
+        "min": 234836,
+        "max": 234878,
+        "average": 234856,
+        "median": 234856.5
+      },
+      {
+        "metric": "sw-cpu",
+        "min": 79,
+        "max": 107,
+        "average": 92,
+        "median": 91.5
+      },
+      {
+        "metric": "sw-heap-growth",
+        "min": 57164,
+        "max": 68136,
+        "average": 60162,
+        "median": 59556
+      },
+      {
+        "metric": "sw-messages",
+        "min": 3,
+        "max": 3,
+        "average": 3,
+        "median": 3
+      },
+      {
+        "metric": "sw-session-writes",
+        "min": 15,
+        "max": 15,
+        "average": 15,
+        "median": 15
+      },
+      {
+        "metric": "sw-storage-growth",
+        "min": 63,
+        "max": 64,
+        "average": 64,
+        "median": 64
+      },
+      {
+        "metric": "sw-storage-writes",
+        "min": 6,
+        "max": 6,
+        "average": 6,
+        "median": 6
+      }
+    ]
+  },
+  {
+    "url": "http://site-2.test:3000/filter-matches.html?hits=100&repeat=10",
+    "baselineMetrics": [
+      {
+        "metric": "sw-calls",
+        "min": 697638,
+        "max": 697680,
+        "average": 697658,
+        "median": 697659
+      },
+      {
+        "metric": "sw-cpu",
+        "min": 158,
+        "max": 202,
+        "average": 179,
+        "median": 182.5
+      },
+      {
+        "metric": "sw-heap-growth",
+        "min": 346224,
+        "max": 357480,
+        "average": 354479,
+        "median": 356330
+      },
+      {
+        "metric": "sw-messages",
+        "min": 3,
+        "max": 3,
+        "average": 3,
+        "median": 3
+      },
+      {
+        "metric": "sw-session-writes",
+        "min": 15,
+        "max": 15,
+        "average": 15,
+        "median": 15
+      },
+      {
+        "metric": "sw-storage-growth",
+        "min": 66,
+        "max": 67,
+        "average": 67,
+        "median": 67
+      },
+      {
+        "metric": "sw-storage-writes",
+        "min": 6,
+        "max": 6,
+        "average": 6,
+        "median": 6
+      }
+    ]
+  },
+  {
+    "url": "http://site-3.test:3000/filter-matches.html?hits=100&repeat=1&sites=50",
+    "baselineMetrics": [
+      {
+        "metric": "sw-calls",
+        "min": 2747725,
+        "max": 2747767,
+        "average": 2747745,
+        "median": 2747746
+      },
+      {
+        "metric": "sw-cpu",
+        "min": 440,
+        "max": 488,
+        "average": 467,
+        "median": 469
+      },
+      {
+        "metric": "sw-heap-growth",
+        "min": 1384996,
+        "max": 1391092,
+        "average": 1390247,
+        "median": 1390816
+      },
+      {
+        "metric": "sw-messages",
+        "min": 3,
+        "max": 3,
+        "average": 3,
+        "median": 3
+      },
+      {
+        "metric": "sw-session-writes",
+        "min": 15,
+        "max": 15,
+        "average": 15,
+        "median": 15
+      },
+      {
+        "metric": "sw-storage-growth",
+        "min": 72,
+        "max": 73,
+        "average": 73,
+        "median": 73
+      },
+      {
+        "metric": "sw-storage-writes",
+        "min": 6,
+        "max": 6,
+        "average": 6,
+        "median": 6
+      }
+    ]
+  },
+  {
+    "url": "https://en.m.wikipedia.org/wiki/Cat",
+    "baselineMetrics": [
+      {
+        "metric": "bootup-time",
+        "min": 1062,
+        "max": 1301,
+        "average": 1121,
+        "median": 1107
+      },
+      {
+        "metric": "interactive",
+        "min": 7272,
+        "max": 7660,
+        "average": 7519,
+        "median": 7500.5
+      },
+      {
+        "metric": "mainthread-work-breakdown",
+        "min": 3463,
+        "max": 3992,
+        "average": 3661,
+        "median": 3641
+      },
+      {
+        "metric": "max-potential-fid",
+        "min": 234,
+        "max": 329,
+        "average": 283,
+        "median": 290.5
+      },
+      {
+        "metric": "speed-index",
+        "min": 3074,
+        "max": 6418,
+        "average": 3299,
+        "median": 3147.5
+      },
+      {
+        "metric": "total-blocking-time",
+        "min": 597,
+        "max": 847,
+        "average": 706,
+        "median": 685
+      }
+    ]
+  },
+  {
+    "url": "https://harrypotter.fandom.com/wiki/Main_Page",
+    "baselineMetrics": [
+      {
+        "metric": "bootup-time",
+        "min": 2206,
+        "max": 7107,
+        "average": 5581,
+        "median": 6293
+      },
+      {
+        "metric": "interactive",
+        "min": 5930,
+        "max": 19725,
+        "average": 15887,
+        "median": 18176
+      },
+      {
+        "metric": "mainthread-work-breakdown",
+        "min": 2735,
+        "max": 11332,
+        "average": 8878,
+        "median": 10235
+      },
+      {
+        "metric": "max-potential-fid",
+        "min": 629,
+        "max": 724,
+        "average": 676,
+        "median": 673.5
+      },
+      {
+        "metric": "speed-index",
+        "min": 1442,
+        "max": 6029,
+        "average": 4907,
+        "median": 5700.5
+      },
+      {
+        "metric": "total-blocking-time",
+        "min": 1594,
+        "max": 3050,
+        "average": 2350,
+        "median": 2476.5
+      }
+    ]
+  },
+  {
+    "url": "https://m.youtube.com/watch?v=dQw4w9WgXcQ",
+    "baselineMetrics": [
+      {
+        "metric": "bootup-time",
+        "min": 3457,
+        "max": 3903,
+        "average": 3618,
+        "median": 3594.5
+      },
+      {
+        "metric": "interactive",
+        "min": 11662,
+        "max": 13020,
+        "average": 12097,
+        "median": 12038
+      },
+      {
+        "metric": "mainthread-work-breakdown",
+        "min": 5833,
+        "max": 6767,
+        "average": 6175,
+        "median": 6141
+      },
+      {
+        "metric": "max-potential-fid",
+        "min": 350,
+        "max": 585,
+        "average": 457,
+        "median": 410.5
+      },
+      {
+        "metric": "speed-index",
+        "min": 4974,
+        "max": 5732,
+        "average": 5350,
+        "median": 5310
+      },
+      {
+        "metric": "total-blocking-time",
+        "min": 1105,
+        "max": 1716,
+        "average": 1424,
+        "median": 1423.5
+      }
+    ]
+  },
+  {
+    "url": "https://www.bing.com/search?q=hotels&rdr=1&rdrig=9CD9B92BAD5040239D3AE448A7A9AABD",
+    "baselineMetrics": [
+      {
+        "metric": "bootup-time",
+        "min": 909,
+        "max": 1078,
+        "average": 984,
+        "median": 978
+      },
+      {
+        "metric": "interactive",
+        "min": 2057,
+        "max": 3277,
+        "average": 2748,
+        "median": 2737
+      },
+      {
+        "metric": "mainthread-work-breakdown",
+        "min": 2166,
+        "max": 2463,
+        "average": 2318,
+        "median": 2340.5
+      },
+      {
+        "metric": "max-potential-fid",
+        "min": 239,
+        "max": 331,
+        "average": 257,
+        "median": 246.5
+      },
+      {
+        "metric": "speed-index",
+        "min": 1348,
+        "max": 1868,
+        "average": 1728,
+        "median": 1753
+      },
+      {
+        "metric": "total-blocking-time",
+        "min": 140,
+        "max": 251,
+        "average": 213,
+        "median": 213
+      }
+    ]
+  },
+  {
+    "url": "https://www.example.com",
+    "baselineMetrics": [
+      {
+        "metric": "bootup-time",
+        "min": 221,
+        "max": 255,
+        "average": 233,
+        "median": 226.5
+      },
+      {
+        "metric": "interactive",
+        "min": 1026,
+        "max": 1105,
+        "average": 1059,
+        "median": 1059
+      },
+      {
+        "metric": "mainthread-work-breakdown",
+        "min": 527,
+        "max": 653,
+        "average": 577,
+        "median": 581
+      },
+      {
+        "metric": "max-potential-fid",
+        "min": 16,
+        "max": 309,
+        "average": 155,
+        "median": 158
+      },
+      {
+        "metric": "speed-index",
+        "min": 1022,
+        "max": 1069,
+        "average": 1041,
+        "median": 1039.5
+      },
+      {
+        "metric": "total-blocking-time",
+        "min": 0,
+        "max": 12,
+        "average": 3,
+        "median": 0
+      }
+    ]
+  },
+  {
+    "url": "https://www.microsoft.com/de-de/",
+    "baselineMetrics": [
+      {
+        "metric": "bootup-time",
+        "min": 10633,
+        "max": 13594,
+        "average": 11938,
+        "median": 11946.5
+      },
+      {
+        "metric": "interactive",
+        "min": 28277,
+        "max": 31142,
+        "average": 29435,
+        "median": 28824.5
+      },
+      {
+        "metric": "mainthread-work-breakdown",
+        "min": 17185,
+        "max": 20884,
+        "average": 18706,
+        "median": 18631.5
+      },
+      {
+        "metric": "max-potential-fid",
+        "min": 465,
+        "max": 582,
+        "average": 512,
+        "median": 505.5
+      },
+      {
+        "metric": "speed-index",
+        "min": 11997,
+        "max": 15752,
+        "average": 13859,
+        "median": 13916.5
+      },
+      {
+        "metric": "total-blocking-time",
+        "min": 1312,
+        "max": 2133,
+        "average": 1752,
+        "median": 1870
+      }
+    ]
+  }
+]

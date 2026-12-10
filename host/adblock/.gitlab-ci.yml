@@ -318,3 +318,9 @@ perf:MV3:chrome:
   extends: .performance-host
   variables:
     EXTENSION: adblock
+
+perf:save-baseline:MV3:chrome:
+  extends: .performance-host-save-baseline
+  variables:
+    EXTENSION: adblock
+    BASELINE_FILE: host/adblock/test/performance/baseline_docker.json

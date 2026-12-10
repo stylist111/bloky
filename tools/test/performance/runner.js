@@ -20,10 +20,14 @@
 import yargs from "yargs";
 
 import { getNewDriver, quitDriver, remoteDebuggingPort } from "../sdk-runner/driver.js";
-import { attachToServiceWorker } from "./service-worker.js";
+import { startMockServer, stopMockServer } from "../test-server/mock-http-server/index.js";
+import { TEST_PAGES_PORT } from "../test-server/sdk-server/test-server-urls.js";
 
-import { extensions, prepareExtension } from "./extensions.js";
-import { baselineExtensionName, baselineRunsPerUrl, lighthouseTests } from "./lighthouse-tests.js";
+import { blockedHosts, extensions, prepareExtension } from "./extensions.js";
+import { fixtureHostRule, mockFixture } from "./fixture.js";
+import { baselineRunsPerUrl, lighthouseTests } from "./lighthouse-tests.js";
+import { metricsHostnames, metricsTests } from "./metrics.js";
+import { attachToServiceWorker } from "./service-worker.js";
 
 function parseArguments() {
   const parser = yargs(process.argv.slice(2)).exitProcess(false);
@@ -36,28 +40,22 @@ function parseArguments() {
   parser.option("forceHeadful", {
     description: "Run the tests in non headless mode.",
   });
-  parser.option("slow", {
-    description: "Run the tests using the slow performance extension.",
-  });
   parser.option("saveBaseline", {
-    description: `Run lighthouse ${baselineRunsPerUrl} times per URL and save the baseline file. Performance tests are skipped when this option is used.`,
+    description: `Run lighthouse ${baselineRunsPerUrl} times per URL, measure the local pages several times as well, and save the baseline file. Performance tests are skipped when this option is used.`,
   });
   parser.option("extension", {
     description: "The extension to run the tests against.",
     choices: Object.keys(extensions),
     default: "performance",
   });
+  parser.option("pages", {
+    description:
+      "The pages to load: live sites for the lighthouse tests, pages served locally for the metrics tests, or both.",
+    choices: ["all", "live", "local"],
+    default: "all",
+  });
 
-  const params = parser.argv;
-  if (params.slow && params.extension !== "performance") {
-    throw new Error("The slow option is only supported by the performance extension");
-  }
-
-  if (params.saveBaseline && params.extension !== baselineExtensionName) {
-    throw new Error(`The baseline can only be saved with the ${baselineExtensionName} extension`);
-  }
-
-  return params;
+  return parser.argv;
 }
 
 export async function run() {
@@ -65,46 +63,98 @@ export async function run() {
   const { browser, version } = params;
   const headless = !params.forceHeadful;
   const extension = extensions[params.extension];
-  const extensionPaths = [extension.getPath({ slow: params.slow })];
-  const extraArgs = [`--remote-debugging-port=${remoteDebuggingPort}`, "--window-size=1920,1080"];
-  if (extension.blockedHosts.length > 0) {
-    const hostRules = extension.blockedHosts.map((hostname) => `MAP ${hostname} ^NOTFOUND`);
-    extraArgs.push(`--host-resolver-rules=${hostRules.join(", ")}`);
-  }
+  const extensionPath = extension.path;
+  const runsLighthouse = params.pages === "live" || params.pages === "all";
+  const runsMetrics = params.pages === "local" || params.pages === "all";
 
   console.log(
     `Getting ready to run ${browser} ${version} with the ${params.extension} extension ...`,
   );
-  if (params.slow) {
-    console.warn("WARNING: The slow performance extension is being used");
+  if (extension.warning) {
+    console.warn(`WARNING: ${extension.warning}`);
   }
 
-  // Starts a browser with the extension and resolves once it is ready.
-  // Lighthouse measures the pages with nothing attached to the service
-  // worker.
+  // The hostnames of the metrics pages and of the filter lists lead to the
+  // mock server, and those of the blocked hosts nowhere
+  const hostRules = [
+    ...metricsHostnames.map((hostname) => `MAP ${hostname} 127.0.0.1`),
+    fixtureHostRule,
+    ...blockedHosts.map((hostname) => `MAP ${hostname} ^NOTFOUND`),
+  ];
+  const extraArgs = [
+    `--remote-debugging-port=${remoteDebuggingPort}`,
+    "--window-size=1920,1080",
+    `--host-resolver-rules=${hostRules.join(", ")}`,
+    // The mock server answers for the filter lists with a test certificate
+    "--ignore-certificate-errors",
+  ];
+
+  // Starts a browser with the extension. Resolves with the attached service
+  // worker once the extension is ready.
   async function startSession() {
-    const driver = await getNewDriver(browser, version, { extensionPaths, extraArgs, headless });
+    const driver = await getNewDriver(browser, version, {
+      extensionPaths: [extensionPath],
+      extraArgs,
+      headless,
+    });
     const worker = await attachToServiceWorker({ shortName: extension.shortName, timeout: 30000 });
 
     console.log(`Waiting for ${params.extension} extension ...`);
     try {
       console.log("Extension is ready:", await prepareExtension({ driver, worker }));
-    } finally {
+    } catch (err) {
       await worker.detach();
+      throw err;
+    }
+
+    return worker;
+  }
+
+  await startMockServer(TEST_PAGES_PORT);
+  await mockFixture();
+  // The metrics tests still run when the lighthouse tests have failed, as
+  // their local pages do not depend on what made a live page fail.
+  let lighthouseError;
+  try {
+    if (runsLighthouse) {
+      try {
+        await lighthouseTests({
+          isBaselineRun: params.saveBaseline,
+          extensionName: params.extension,
+          // Lighthouse measures the pages with nothing attached to the
+          // service worker
+          startSession: async () => {
+            const worker = await startSession();
+            await worker.detach();
+          },
+        });
+      } catch (err) {
+        lighthouseError = err;
+        console.error(err);
+      }
+    }
+
+    if (runsMetrics) {
+      await metricsTests({
+        isBaselineRun: params.saveBaseline,
+        extensionName: params.extension,
+        startSession,
+      });
+    }
+  } finally {
+    try {
+      await quitDriver();
+    } finally {
+      await stopMockServer();
     }
   }
 
-  try {
-    await lighthouseTests({
-      isBaselineRun: params.saveBaseline,
-      startSession,
-    });
-  } finally {
-    await quitDriver();
+  if (lighthouseError) {
+    throw new Error("The lighthouse tests failed, see above");
   }
 }
 
 run().catch((err) => {
-  console.error(err instanceof Error ? err.stack : `Error: ${err}`);
+  console.error(err);
   process.exit(1);
 });

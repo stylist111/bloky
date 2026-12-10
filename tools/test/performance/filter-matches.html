@@ -1,0 +1,49 @@
+<!doctype html>
+<title>Filter matches performance fixture</title>
+<script>
+  // http://site-7.test:3000/filter-matches.html?hits=100&repeat=10 requests
+  // /matched/site-7/1.png?repeat=1 ... /matched/site-7/100.png?repeat=1,
+  // each blocked by one of the fixture filters of the performance tests, and
+  // ten /unmatched/site-7/ URLs that no filter matches. Then it requests all
+  // of them again with repeat=2 ... repeat=10. With sites=50 it requests the
+  // paths of site-1 to site-50 instead of those of its own hostname.
+  // All requests are started at once. When they are all settled,
+  // window.filterMatchesResult says how many of them were blocked and how
+  // many reached the server.
+  const params = new URLSearchParams(location.search);
+  const hits = parseInt(params.get("hits") || "100", 10);
+  const repeats = parseInt(params.get("repeat") || "1", 10);
+  const siteCount = parseInt(params.get("sites") || "0", 10);
+  const sites =
+    siteCount > 0
+      ? Array.from({ length: siteCount }, (_, i) => `site-${i + 1}`)
+      : [location.hostname.split(".")[0]];
+
+  const requests = [];
+  function request(url) {
+    requests.push(
+      fetch(url).then(
+        () => "reached",
+        () => "blocked",
+      ),
+    );
+  }
+
+  for (let repeat = 1; repeat <= repeats; repeat++) {
+    for (const site of sites) {
+      for (let i = 1; i <= hits; i++) {
+        request(`/matched/${site}/${i}.png?repeat=${repeat}`);
+      }
+      for (let i = 1; i <= 10; i++) {
+        request(`/unmatched/${site}/${i}.png?repeat=${repeat}`);
+      }
+    }
+  }
+
+  Promise.all(requests).then((results) => {
+    window.filterMatchesResult = {
+      blocked: results.filter((result) => result === "blocked").length,
+      reached: results.filter((result) => result === "reached").length,
+    };
+  });
+</script>

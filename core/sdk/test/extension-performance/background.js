@@ -27,7 +27,6 @@ let startupInfo = {
 };
 
 EWE.start(startupInfo).then(async firstRun => {
-  EWE.testing.enableDebugOutput(true);
   if (firstRun.warnings.length > 0) {
     console.warn("EWE startup warnings: ", firstRun.warnings);
   }

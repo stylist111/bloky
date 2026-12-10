@@ -30,6 +30,7 @@ node_modules
 
 # Testing
 **/browser-snapshots
+**/test/performance/baseline_local.json
 
 .env
 

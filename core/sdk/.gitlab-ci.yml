@@ -519,7 +519,7 @@ int:safari:
   extends: .functional
   stage: performance
   script:
-    - docker run $DOCKER_OPTIONS -e NODE_OPTIONS="--max-old-space-size=4096" --entrypoint npm $FUNCTIONAL_IMAGE run -w @eyeo/test-utils test:performance -- $PARAMS
+    - docker run $DOCKER_OPTIONS -e NODE_OPTIONS="--max-old-space-size=8192" --entrypoint npm $FUNCTIONAL_IMAGE run -w @eyeo/test-utils test:performance -- $PARAMS
 
 perf:v3:chrome:
   extends: .performance
