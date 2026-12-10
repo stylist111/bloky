@@ -1,5 +1,8 @@
 # Unreleased
 
+- CDP pings now include the `active_device_count` client attribute while the
+  `active-device-count` experiment flag is `true`. It counts the devices the
+  extension was active on in the last 28 days, through `storage.sync`.
 - Existing installations are now migrated from combined "+EasyList" filter
   lists to EasyList plus language-only filter lists once the
   `language-only-filter-lists-migration` experiment flag is `true`. First

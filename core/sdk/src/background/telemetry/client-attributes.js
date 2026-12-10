@@ -30,6 +30,7 @@ import {sumRuleCounts, getEnabledRulesetIds}
   from "../subscriptions-utils.js";
 import {getDataLoss} from "../idb.js";
 import {getAddDefaultsState} from "../add-defaults-trace.js";
+import {recordAndCountActiveDevices} from "../active-devices.js";
 
 // Hashed in place of a URL for the ledger value that sums up the language
 // filter lists.
@@ -413,6 +414,10 @@ export async function buildClientAttributes() {
       key: "client_id_rotation_frequency",
       value: String(roundSig1(facts.clientIdRotationFrequency)),
     });
+  }
+  const activeDeviceCount = await recordAndCountActiveDevices();
+  if (activeDeviceCount) {
+    clientAttributes.push({key: "active_device_count", value: activeDeviceCount});
   }
 
   return clientAttributes;

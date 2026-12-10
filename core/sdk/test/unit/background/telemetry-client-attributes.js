@@ -75,11 +75,13 @@ describe("Client attributes", function() {
     env.setRecommendations([]);
     env.setPrefs({language_only_filter_lists: null});
     global.__facts = {};
-    clientAttributes = await mock("telemetry/client-attributes.js");
+    clientAttributes = await mock("telemetry/client-attributes.js", null,
+                                  ["./experiments.js"]);
   });
 
   afterEach(function() {
     delete global.__facts;
+    delete global.__activeDeviceCountFlag;
   });
 
   it("still builds the attributes from the facts", async function() {
@@ -674,6 +676,24 @@ describe("Client attributes", function() {
       };
 
       expect(await getAddDefaultsAttribute()).toBeUndefined();
+    });
+  });
+
+  describe("active device count", function() {
+    async function getActiveDeviceCountAttribute() {
+      const attributes = await clientAttributes.buildClientAttributes();
+      return attributes.find(a => a.key === "active_device_count");
+    }
+
+    it("reports the count while the flag is on", async function() {
+      global.__activeDeviceCountFlag = true;
+
+      expect(await getActiveDeviceCountAttribute())
+        .toEqual({key: "active_device_count", value: "1"});
+    });
+
+    it("leaves out the count while the flag is off", async function() {
+      expect(await getActiveDeviceCountAttribute()).toBeUndefined();
     });
   });
 });

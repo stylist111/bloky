@@ -1292,6 +1292,80 @@ describe("CDP", function() {
       });
     });
 
+    describe("active_device_count", function() {
+      const FLAG = "active-device-count";
+
+      async function getFirstPingActiveDeviceCount() {
+        let payload;
+        await waitForAssertion(async() => {
+          let requestLogs = await getRequestLogs(CDP_PHASE_3_ARGS.pingUrl);
+          expect(requestLogs).toHaveLength(1);
+          payload = requestLogs[0].body.payload;
+        }, LOGS_WAIT_INTERVAL_MS);
+
+        return payload.client_attributes
+          .find(({key}) => key == "active_device_count")?.value;
+      }
+
+      async function getActiveDeviceKeys() {
+        const stored = await browser.storage.sync.get(null);
+        return Object.keys(stored).filter(key => key.startsWith("activeDevice:"));
+      }
+
+      async function removeActiveDeviceData() {
+        await browser.storage.sync.remove(await getActiveDeviceKeys());
+        await browser.storage.local.remove("ewe:activeDeviceId");
+      }
+
+      async function sendFirstPing() {
+        await new Page(`${TEST_PAGES_URL}/image.html`).loaded;
+        await startMetricsUploaderWithTestArgs();
+        return await getFirstPingActiveDeviceCount();
+      }
+
+      before(function() {
+        // Firefox blocks storage.sync for the test extension's temporary ID.
+        if (isFirefox()) {
+          this.skip();
+        }
+      });
+
+      beforeEach(async function() {
+        await removeActiveDeviceData();
+        await EWE.testing.resetCdpMetricsUploader();
+      });
+
+      afterEach(async function() {
+        await EWE.experiments.clearFlagOverride(FLAG);
+        await removeActiveDeviceData();
+      });
+
+      it("reports 1 for a single device while the flag is on", async function() {
+        await EWE.experiments.overrideFlag(FLAG, true);
+
+        expect(await sendFirstPing()).toEqual("1");
+        expect(await getActiveDeviceKeys()).toHaveLength(1);
+      });
+
+      it("reports nothing and writes nothing while the flag is off", async function() {
+        expect(await sendFirstPing()).toBeUndefined();
+        expect(await getActiveDeviceKeys()).toEqual([]);
+      });
+
+      it("removes this device's data once the flag is turned off", async function() {
+        await EWE.experiments.overrideFlag(FLAG, true);
+        expect(await sendFirstPing()).toEqual("1");
+
+        await EWE.experiments.overrideFlag(FLAG, false);
+        await EWE.testing.stopCdpMetricsUploader();
+        await clearCdpStorage();
+        await clearRequestLogs();
+
+        expect(await sendFirstPing()).toBeUndefined();
+        expect(await getActiveDeviceKeys()).toEqual([]);
+      });
+    });
+
     it("sends the request for the second time with filled 'last_ping' and 'encrypted_data'", async function() {
       await new Page(`${CROSS_DOMAIN_URL}/image.html`).loaded;
       await startMetricsUploaderWithTestArgs();
