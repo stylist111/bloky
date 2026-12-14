@@ -1,5 +1,7 @@
 # Unreleased
 
+- Updated snippets to 2.21.0
+
 # 4.55.0 - 2026-12-08
 
 - Added support for an experiment that turns off Acceptable Ads for a group of

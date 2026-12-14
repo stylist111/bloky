@@ -1,5 +1,6 @@
 # Unreleased
 
+- Updated snippets to 2.21.0
 - Image Swap no longer logs an error for every fixed-position element on a
   page. Fixed-position elements are still never replaced.
 - Distraction Control reports now include when the Distraction Control filter
