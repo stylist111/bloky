@@ -58,10 +58,10 @@
     "baselineMetrics": [
       {
         "metric": "sw-calls",
-        "min": 183311,
-        "max": 183313,
-        "average": 183312,
-        "median": 183311
+        "min": 185413,
+        "max": 185415,
+        "average": 185415,
+        "median": 185415
       },
       {
         "metric": "sw-cpu",
@@ -112,10 +112,10 @@
     "baselineMetrics": [
       {
         "metric": "sw-calls",
-        "min": 190905,
-        "max": 190907,
-        "average": 190905,
-        "median": 190905
+        "min": 193007,
+        "max": 193009,
+        "average": 193008,
+        "median": 193008
       },
       {
         "metric": "sw-cpu",
@@ -166,10 +166,10 @@
     "baselineMetrics": [
       {
         "metric": "sw-calls",
-        "min": 224510,
-        "max": 224512,
-        "average": 224511,
-        "median": 224510
+        "min": 226614,
+        "max": 226614,
+        "average": 226614,
+        "median": 226614
       },
       {
         "metric": "sw-cpu",
