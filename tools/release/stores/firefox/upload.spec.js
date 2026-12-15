@@ -425,10 +425,6 @@ describe("findUnexpectedWarnings", () => {
     const uploadResponse = uploadWith(
       {
         type: "warning",
-        message: 'Use "browser_specific_settings" instead of "applications".',
-      },
-      {
-        type: "warning",
         message: 'The "data_collection_permissions" property is missing.',
       },
       { type: "warning", message: "Unsafe assignment to innerHTML" },
@@ -453,5 +449,16 @@ describe("findUnexpectedWarnings", () => {
     );
 
     expect(findUnexpectedWarnings(uploadResponse)).toEqual([unexpected]);
+  });
+
+  it("returns the warning about the deprecated applications key", () => {
+    const unexpected = {
+      type: "warning",
+      message: 'Use "browser_specific_settings" instead of "applications".',
+    };
+
+    expect(findUnexpectedWarnings(uploadWith(unexpected))).toEqual([
+      unexpected,
+    ]);
   });
 });

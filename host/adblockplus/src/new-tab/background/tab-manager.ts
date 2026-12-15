@@ -295,6 +295,7 @@ async function openNewTab(): Promise<void> {
 
     await Prefs.set(lastShownKey, Date.now());
     serverLogger.behavior("tab_created", ipmId, ipmId);
+    void ewe.remoteConfig.recordSeen("newTab");
     dismissNewtabCommand(ipmId);
   }
 }

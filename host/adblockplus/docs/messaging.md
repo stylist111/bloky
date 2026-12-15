@@ -65,6 +65,7 @@ Naming convention: `subject` `.` `action` (e.g. `filters.get`)
   - [enableAllFilters](#subscriptionsenableallfilters)
   - [get](#subscriptionsget)
   - [getInitIssues](#subscriptionsgetinitissues)
+  - [getPolicyUrls](#subscriptionsgetpolicyurls)
   - [getRecommendations](#subscriptionsgetrecommendations)
   - [listen](#subscriptionslisten)
   - [remove](#subscriptionsremove)
@@ -474,6 +475,14 @@ If filter includes `blocked_total`:
 
 - **boolean** dataCorrupted
 - **boolean** reinitialized
+
+#### subscriptions.getPolicyUrls
+
+**Response**
+
+**string[]** urls - Filter lists that an admin policy adds, with each one that
+combines a language filter list with EasyList replaced by the lists it
+includes
 
 ### subscriptions.getRecommendations
 

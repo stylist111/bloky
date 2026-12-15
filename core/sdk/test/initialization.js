@@ -21,7 +21,8 @@ import expect from "expect";
 import {setMinTimeout, isMV3} from "./utils.js";
 import {EWE, runInBackgroundPage} from "./messaging.js";
 import {subAntiCVLocal, subEasylistLocal, subEasylistLive,
-        subEasylistPlusGermanyLive, subAcceptableAdsLive, subTestUpdatable2,
+        subEasylistPlusGermanyLive, subEasylistGermanyLive,
+        subAcceptableAdsLive, subTestUpdatable2,
         subTestCustom1, subTestCustom2, subTestCustom3, subAntiCVLive,
         subAcceptableAdsLocal}
   from "./fixtures/subscriptions.js";
@@ -55,7 +56,7 @@ describe("Initialization", function() {
                subTestCustom1, subTestCustom2, subTestCustom3,
                subEasylistLocal, subEasylistPlusGermanyLive,
                subAntiCVLocal, subAcceptableAdsLocal
-             ]),
+             ].map(subscription => expect.objectContaining(subscription))),
              bundledSubscriptionsPath: "subscriptions"
            })
        );
@@ -107,22 +108,25 @@ describe("Initialization", function() {
     ]);
   });
 
-  for (let [language, languageSubscription, tags] of [
-    ["en", subEasylistLive, "[fuzz]"],
-    ["de", subEasylistPlusGermanyLive, ""]
+  for (let [language, adSubscriptions, tags] of [
+    ["en", [subEasylistLive, subEasylistLocal], "[fuzz]"],
+    // The language-only list comes with the EasyList it requires, and the
+    // bundled "EasyList Germany+EasyList" isn't picked.
+    ["de", [subEasylistLive, subEasylistGermanyLive], ""]
   ]) {
     it(`configures default subscriptions for ${language} ${tags}`, async function() {
       // Sometimes saving to storage takes more time
       setMinTimeout(this, 20000);
+      // Other tests add the defaults too, and the first reason is kept.
+      await EWE.testing._setPrefs("language_only_filter_lists", null);
 
       await EWE.subscriptions.addDefaults(language);
       let activeSubs = await EWE.subscriptions.getSubscriptions();
+      expect(await EWE.testing._getPrefs("language_only_filter_lists"))
+        .toEqual("default");
 
-      let expectedSubs = [languageSubscription, subAcceptableAdsLive,
+      let expectedSubs = [...adSubscriptions, subAcceptableAdsLive,
                           subAntiCVLocal, subAntiCVLive];
-      if (languageSubscription.url == subEasylistLive.url) {
-        expectedSubs.push(subEasylistLocal);
-      }
 
       expect(activeSubs).toEqual(expect.arrayContaining(
         expectedSubs.map(sub => expect.objectContaining({

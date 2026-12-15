@@ -15,4 +15,11 @@
  * along with AdBlock.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-export * from "./subscriptions";
+/**
+ * The filters added to the user filters while AdBlock is paused on all sites.
+ */
+
+// white-list all blocking requests regardless of frame / document, but still allows element hiding
+export const pausedFilterText1 = "@@*";
+// white-list all documents, which prevents element hiding
+export const pausedFilterText2 = "@@*$document";

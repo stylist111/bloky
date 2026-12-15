@@ -23,7 +23,6 @@ import * as ewe from "@eyeo/webext-ad-filtering-solution";
 import { chromeStorageSetHelper } from "~/utilities/background/bg-functions";
 
 import { Prefs } from "~/alias/prefs";
-import SubscriptionAdapter from "~/subscriptionadapter";
 import { getUserId } from "~/id/background/index";
 import { determineUserLanguage, storageSet, getUserAgentInfo } from "~/utilities/background/index";
 
@@ -34,23 +33,13 @@ const serverLogger = new ewe.telemetry.ServerLogger("customer_lifecycle");
 // Returns `aa` property which encodes the status of Acceptable Ads
 // and Acceptable Ads Privacy subscriptions
 export async function getAAStatus() {
-  const subs = await SubscriptionAdapter.getAllSubscriptionsMinusText();
-  let result;
-  if (subs) {
-    const aa = subs.acceptable_ads;
-    const aaPrivacy = subs.acceptable_ads_privacy;
-
-    if (!aa && !aaPrivacy) {
-      result = "u"; // Both filter lists unavailable
-    } else if (aa.subscribed) {
-      result = "1";
-    } else if (aaPrivacy.subscribed) {
-      result = "2";
-    } else if (!aa.subscribed && !aaPrivacy.subscribed) {
-      result = "0"; // Both filter lists unsubscribed
-    }
+  if (await ewe.subscriptions.has(ewe.subscriptions.ACCEPTABLE_ADS_URL)) {
+    return "1";
   }
-  return result;
+  if (await ewe.subscriptions.has(ewe.subscriptions.ACCEPTABLE_ADS_PRIVACY_URL)) {
+    return "2";
+  }
+  return "0"; // Both filter lists unsubscribed
 }
 
 class TelemetryBase {

@@ -16,6 +16,7 @@
  */
 
 import browser from "./browser.js";
+import sentry from "./sentry.js";
 import {PersistentState} from "./persistence.js";
 import {parseFilterList} from "#adblockpluscore/lib/filters/lists.js";
 import {recommendations} from "#adblockpluscore/lib/recommendations.js";
@@ -37,6 +38,25 @@ function getRuleset(rulesetId) {
 
 export function rulesetExistsInManifest(rulesetId) {
   return !!getRuleset(rulesetId);
+}
+
+/**
+ * Returns the ids of the static rulesets the browser has enabled.
+ * @returns {Promise<?Array<string>>} The ids, or null on Manifest V2 or if
+ *   the browser can't report them.
+ */
+export async function getEnabledRulesetIds() {
+  if (!browser.declarativeNetRequest) {
+    return null;
+  }
+
+  try {
+    return await browser.declarativeNetRequest.getEnabledRulesets();
+  }
+  catch (e) {
+    sentry.reportError(e);
+    return null;
+  }
 }
 
 function ruleCountForRuleset(rulesetId) {

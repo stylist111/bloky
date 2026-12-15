@@ -66,7 +66,7 @@ Optional permission, requested when submitting issue reports to include addition
 
 ```md
 On Debian or Ubuntu: Run the following commands using Node 24.20.0 and npm 11.11.0:
-npm install
+npm ci
 npm run build:release -- --scope=adblockplus -- firefox 2
 
 This will create a build with a name in the form
@@ -103,6 +103,6 @@ Merge request: https://github.com/mozilla/webextension-polyfill/pull/719
 
 ```md
 On Debian or Ubuntu: Run the following commands using Node 24.20.0 and npm 11.11.0:
-npm install
+npm ci
 npm run build:release -- --scope=adblockplus -- chrome 3
 ```

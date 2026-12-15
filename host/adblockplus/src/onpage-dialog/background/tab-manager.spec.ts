@@ -175,6 +175,13 @@ describe("TabManager", () => {
       void Prefs.set(lastShownKey, Date.now());
       void Prefs.set(coolDownPeriodKey, 3 * 24 * 60 * 60 * 1000);
       allowInjection();
+      // `ewe.remoteConfig` is a Proxy that re-wraps this method on every
+      // access, so `jest.spyOn` can't intercept it.
+      Object.defineProperty(ewe.remoteConfig, "recordSeen", {
+        value: jest.fn().mockResolvedValue(undefined),
+        configurable: true,
+        writable: true
+      });
     });
 
     it("shows a configured campaign while the cool down period is ongoing", async () => {
@@ -228,6 +235,34 @@ describe("TabManager", () => {
       expect(eventsNamed(spy, "rendered")).toEqual([
         ["rendered", { ipmId: "campaign-1", displayCount: 2 }, "campaign-1"]
       ]);
+    });
+
+    it("records every display of a dialog as seen", async () => {
+      (getCampaignConfig as jest.Mock).mockReturnValue({
+        ignoreCooldown: true
+      });
+
+      await showOnFreshTab(campaignDialog);
+      await showOnFreshTab(campaignDialog);
+
+      /* eslint-disable-next-line @typescript-eslint/unbound-method */
+      expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledTimes(2);
+      /* eslint-disable-next-line @typescript-eslint/unbound-method */
+      expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledWith("onPageDialog");
+    });
+
+    it("does not record a dialog that failed to inject as seen", async () => {
+      (getCampaignConfig as jest.Mock).mockReturnValue({
+        ignoreCooldown: true
+      });
+      failInjection(
+        "Could not establish connection. Receiving end does not exist."
+      );
+
+      await showOnFreshTab(campaignDialog);
+
+      /* eslint-disable-next-line @typescript-eslint/unbound-method */
+      expect(ewe.remoteConfig.recordSeen).not.toHaveBeenCalled();
     });
 
     it("reports a failed injection with the impression it consumed", async () => {

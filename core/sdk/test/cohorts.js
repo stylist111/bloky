@@ -30,6 +30,7 @@ describe("Cohorts", function() {
     await EWE.testing.mockFacts(defaultFacts);
     await EWE.testing.resetRemoteConfig();
     await EWE.testing.resetCohortsData();
+    await EWE.testing.resetSeenCounts();
   });
 
   it("returns an empty state before first sync", async function() {
@@ -51,6 +52,25 @@ describe("Cohorts", function() {
       cohort1Config.event.type,
       cohort2Config.event.type
     ]));
+  });
+
+  it("assigns cohorts right after something was recorded as seen", async function() {
+    await EWE.testing.mockRemoteConfig({
+      ...DEFAULT_CONFIG,
+      cohorts: [{
+        name: "New tabs seen: 1",
+        conditions: {
+          all: [{fact: "newTabsSeen", operator: "equal", value: 1}]
+        },
+        event: {type: "new_tabs_seen_1"}
+      }]
+    }, countryCode);
+    await EWE.cohorts.sync();
+    expect(await EWE.cohorts.getAll()).toEqual([]);
+
+    await EWE.remoteConfig.recordSeen("newTab");
+
+    expect(await EWE.cohorts.getAll()).toEqual(["new_tabs_seen_1"]);
   });
 
   it("returns the cohorts as a base64-encoded bitmap", async function() {
@@ -261,6 +281,7 @@ describe("Cohorts", function() {
     const expectedFacts = {
       ...defaultFacts,
       installDate: 1672531200000,
+      blockedPerDay: expect.any(Number),
       aaEnabled: expect.any(Boolean),
       browserLanguage: expect.any(String),
       browserName: expect.any(String),
@@ -274,6 +295,10 @@ describe("Cohorts", function() {
       filterLists: expect.any(Array),
       clientIdStability: expect.any(Number),
       clientIdRotationFrequency: expect.any(Number),
+      newTabsSeen: expect.any(Number),
+      onPageDialogsSeen: expect.any(Number),
+      reverseTrialRevealDialogsSeen: expect.any(Number),
+      reverseTrialEndDialogsSeen: expect.any(Number),
       // Firefox blocks storage.sync for the test extension's temporary ID.
       ...(isFirefox() ? {} : {
         pingIdMintCount: expect.any(Number),
@@ -329,6 +354,44 @@ describe("Cohorts", function() {
       await expectConsoleLogs([
         ["cohorts", "info", "facts_snapshot", expectedFacts]
       ]);
+    });
+
+    it("sends blockedPerDay rounded down to one significant digit", async function() {
+      await EWE.testing.mockFacts({
+        ...defaultFacts,
+        installDate: Date.now(),
+        blockedCount: 1873
+      });
+      await EWE.testing.mockRemoteConfig({
+        ...DEFAULT_CONFIG,
+        cohorts: cohortsConfig
+      }, countryCode);
+      await EWE.cohorts.sync();
+
+      await expectConsoleLogs([
+        ["cohorts", "info", "facts_snapshot", expect.objectContaining({
+          blockedPerDay: 1000
+        })]
+      ]);
+    });
+
+    it("does not send the dates something was last seen", async function() {
+      await EWE.remoteConfig.recordSeen("newTab");
+      await EWE.testing.mockRemoteConfig({
+        ...DEFAULT_CONFIG,
+        cohorts: cohortsConfig
+      }, countryCode);
+      await EWE.cohorts.sync();
+
+      await waitForAssertion(() => {
+        const snapshotLog = getConsoleLogs().find(
+          args => args.includes("facts_snapshot")
+        );
+        expect(snapshotLog).toBeDefined();
+        const snapshot = snapshotLog[snapshotLog.length - 1];
+        expect(snapshot.newTabsSeen).toBeGreaterThan(0);
+        expect(snapshot).not.toHaveProperty("lastNewTabSeenDate");
+      });
     });
 
     it("does not send the event if too early", async function() {

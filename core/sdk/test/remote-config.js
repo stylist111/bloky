@@ -405,6 +405,13 @@ describe("Remote config", function() {
     });
   });
 
+  describe("recordSeen", function() {
+    it("doesn't reject when recording fails", async function() {
+      await expect(EWE.remoteConfig.recordSeen("unknownType"))
+        .resolves.toBeUndefined();
+    });
+  });
+
   describe("Data Validation", function() {
     const INVALID = {
       schemaId: SCHEMA_ID,

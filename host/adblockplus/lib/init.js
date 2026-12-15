@@ -17,6 +17,11 @@
 
 "use strict";
 
+const {
+  isAdminInstall,
+  markAdminInstallPageShown,
+  shouldOpenAdminInstallPage
+} = require("@eyeo-fragments/managed-installation");
 const { info } = require("../src/info/background");
 const { Prefs } = require("prefs");
 const { setNotifyUserCallback } = require("subscriptionInit");
@@ -202,12 +207,31 @@ async function onNotifyUser(state) {
       // but we cannot show a notification. The first run page notifies the
       // user about the data corruption.
       if (firstRun || shouldShowWarning) {
+        // Administrators install the extension on behalf of their users, so
+        // on managed installations we show the first run page only the first
+        // time for each browser account. We still show it if it's needed to
+        // notify about a data corruption. We don't support managed
+        // installations on Firefox, and it syncs too late for the flag to
+        // arrive in time.
+        const adminInstall =
+          !shouldShowWarning &&
+          info.platform !== "gecko" &&
+          (await isAdminInstall());
+        if (adminInstall && !(await shouldOpenAdminInstallPage())) {
+          return;
+        }
+
         const locale = browser.i18n.getUILanguage();
-        openFirstRunPage(
+        const opened = openFirstRunPage(
           shouldShowWarning,
           // Force local page for certain languages
           /^de\b/.test(locale)
         );
+        if (adminInstall) {
+          // Only remember the page as shown once it was opened
+          await opened;
+          await markAdminInstallPageShown();
+        }
         return;
       }
 

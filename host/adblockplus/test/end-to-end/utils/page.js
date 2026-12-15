@@ -37,10 +37,7 @@ import {
 } from "@eyeo/test-utils/account";
 import {
   getOptionsHandle,
-  callOptionsAPI as _callOptionsAPI,
-  setRemoteConfigExperiments,
-  setRemoteConfigUrl,
-  syncRemoteConfig
+  callOptionsAPI as _callOptionsAPI
 } from "@eyeo/test-utils/extension";
 import { premiumFilterLists } from "./dataset.js";
 
@@ -802,7 +799,11 @@ export async function removeLanguageFilterList(
   await waitForNotDisplayed(filterlist, { timeout: 3000 });
 }
 
-export async function changeLanguageFilterList(langNameBefore, langNameAfter) {
+export async function changeLanguageFilterList(
+  langNameBefore,
+  langNameAfter,
+  { isBeforeRequired = false } = {}
+) {
   const isOptionsGeneralTab = true;
   const flSelector = await checkLanguageFilterList(langNameBefore, {
     isAdded: true,
@@ -842,9 +843,10 @@ export async function changeLanguageFilterList(langNameBefore, langNameAfter) {
     `Language filterlist "${langNameBefore}" could not be changed to "${langNameAfter}"`
   );
 
-  // Check langNameBefore list has been removed
+  // Check langNameBefore list has been removed, unless langNameAfter requires
+  // it, which keeps it
   await checkLanguageFilterList(langNameBefore, {
-    isAdded: false,
+    isAdded: isBeforeRequired,
     isOptionsGeneralTab
   });
 }
@@ -1009,63 +1011,4 @@ export async function loadPageWithTrustedIframe(pageUrl, trustedIframeSrc) {
   // Switch to the iframe
   const trustedIframe = await driver.findElement(By.css(iframeSelector));
   return trustedIframe;
-}
-
-/**
- * Puts the current user into the "ai-summaries-rollout" experiment, or takes
- * them out of it. The "Hide AI search summaries" option is only shown to
- * users in the experiment: a toggle in the popup and the option in the
- * General tab.
- *
- * @param {boolean} enabled - Whether the user is in the experiment
- */
-export async function setAiSummariesRollout(enabled) {
-  // The popup page closes itself when another tab is activated, so the
-  // messages below are sent from the options page rather than from
-  // whichever page the previous test left open
-  await driver.switchTo().window(getOptionsHandle());
-  await setRemoteConfigExperiments(
-    getOptionsHandle,
-    enabled
-      ? [
-          {
-            experimentId: "ai-summaries-rollout",
-            variants: [
-              {
-                variantId: "ai-summaries-rollout-enabled",
-                mods: [0, 1000],
-                flags: { "ai-summaries-enabled": true }
-              }
-            ]
-          }
-        ]
-      : []
-  );
-  await setRemoteConfigUrl(initOptionsGeneralTab);
-  await syncRemoteConfig(initOptionsGeneralTab);
-  // A subscription change shortly before the sync starts a concurrent
-  // experiments sync on the previous config, which can overwrite the new
-  // flags. Sync again until the flag is stable in the expected state.
-  await wait(
-    async () => {
-      const isFlagEnabled = async () =>
-        Boolean(
-          (await callOptionsAPI("ewe.experiments.getFlags"))[
-            "ai-summaries-enabled"
-          ]
-        );
-      if ((await isFlagEnabled()) !== enabled) {
-        await syncRemoteConfig(initOptionsGeneralTab);
-        return false;
-      }
-      await driver.sleep(500);
-      return (await isFlagEnabled()) === enabled;
-    },
-    10000,
-    `The ai-summaries-enabled flag was not ${enabled ? "set" : "cleared"}`
-  );
-  // The options page reads the flag when it loads
-  await driver.switchTo().window(getOptionsHandle());
-  await driver.navigate().refresh();
-  await driver.sleep(optionsPageSleep);
 }

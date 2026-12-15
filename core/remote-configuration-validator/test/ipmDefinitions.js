@@ -111,6 +111,18 @@ describe("In-product messaging commands validation", function () {
     expectErrors([command], []);
   });
 
+  it("allows optional holdout exemption", function () {
+    const command = getCreateTabCommand();
+    command.holdout_exempt = true;
+    expectErrors([command], []);
+  });
+
+  it("reports non-boolean holdout exemption", function () {
+    const command = getCreateTabCommand();
+    command.holdout_exempt = "true";
+    expectErrors([command], [COMMAND_ERROR]);
+  });
+
   it("reports unknown cohort", function () {
     const command = getCreateTabCommand();
     command.cohort = "foo";

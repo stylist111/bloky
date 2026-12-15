@@ -40,6 +40,7 @@ import {
   setFactsGetter,
   setRulesIndex
 } from "./storage.js";
+import {recordSeen as storeSeen} from "./seen-counts.js";
 import {hashString} from "../../all/hashing.js";
 
 const emitter = new EventEmitter();
@@ -285,6 +286,16 @@ async function updateFacts() {
   await syncSubmodules(true);
 }
 
+async function recordSeen(type) {
+  try {
+    await storeSeen(type);
+    await cohorts.sync();
+  }
+  catch (e) {
+    sentry.reportError(e);
+  }
+}
+
 /**
  * Stops the remote config update scheduler
  * @ignore
@@ -420,7 +431,17 @@ const remoteConfig = {
    * @function
    * @returns {Promise<void>}
    */
-  updateFacts
+  updateFacts,
+
+  /**
+   * Records that the user has been shown a new tab or an on-page dialog, and
+   * re-evaluates cohorts with the updated facts.
+   * @function
+   * @param {string} type - What was shown: "newTab", "onPageDialog",
+   *    "reverseTrialRevealDialog" or "reverseTrialEndDialog".
+   * @returns {Promise<void>}
+   */
+  recordSeen
 };
 
 export default remoteConfig;

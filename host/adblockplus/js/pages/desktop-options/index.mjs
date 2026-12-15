@@ -32,8 +32,6 @@ import { premiumTypes } from "~/premium-subscriptions/shared";
 import {
   AI_SUMMARIES_SUBSCRIPTION_TYPE,
   compareByNewFreeType,
-  isAiSummariesRolledOut,
-  isAiSummariesVisible,
   isNewFreeType
 } from "~/core/subscriptions/shared";
 import {
@@ -66,6 +64,7 @@ const crumbsBannerServerLogger = new ewe.telemetry.ServerLogger(
 const ALLOWED_PROTOCOLS = /^(?:data|https):/;
 const MIDDLE_MOUSE_BUTTON = 1;
 const CRUMBS_BANNER_ORIGIN = "https://adblockplus.org";
+const EASYLIST_ID = "8C13E995-8F06-4927-BEA7-6C845FB7EEBF";
 
 export const emitter = new EventEmitter();
 
@@ -83,9 +82,6 @@ let promisedDateFormat = null;
 let promisedResources = null;
 
 const collections = Object.create(null);
-// Whether the "Hide AI search summaries" option is rolled out to the
-// current user
-let aiSummariesRolledOut = false;
 const { getMessage } = browser.i18n;
 const customFilters = [];
 const syncErrorIds = new Map([
@@ -421,20 +417,18 @@ function focusNextElement(container, currentElement) {
 }
 
 function addSubscription(subscription) {
-  const { disabled, recommended, url } = subscription;
+  const { disabled, hidden, recommended, url } = subscription;
   let collection = null;
   switch (recommended) {
     case "ads":
       if (disabled == false) collection = collections.langs;
 
-      const ioListBox = $("#languages-box");
-      ioListBox.items = ioListBox.items.concat(subscription);
-      break;
-    case AI_SUMMARIES_SUBSCRIPTION_TYPE:
-      if (isAiSummariesVisible(aiSummariesRolledOut, disabled === false)) {
-        collection = collections.recommendedFreeList;
+      if (!hidden) {
+        const ioListBox = $("#languages-box");
+        ioListBox.items = ioListBox.items.concat(subscription);
       }
       break;
+    case AI_SUMMARIES_SUBSCRIPTION_TYPE:
     case "notifications":
     case "privacy":
     case "social":
@@ -463,15 +457,6 @@ function addSubscription(subscription) {
 
 function updateSubscription(subscription) {
   for (const name in collections) collections[name].updateItem(subscription);
-
-  // Users who turned the AI search summaries list on see its row even
-  // outside the rollout (addItem ignores rows that already exist)
-  if (
-    subscription.recommended === AI_SUMMARIES_SUBSCRIPTION_TYPE &&
-    subscription.disabled === false
-  ) {
-    collections.recommendedFreeList.addItem(subscription);
-  }
 
   if (subscription.recommended == "ads") {
     if (subscription.disabled) collections.langs.removeItem(subscription);
@@ -545,18 +530,17 @@ async function loadResources() {
   try {
     await loadLanguageNames();
 
-    const [flags, recommendations] = await Promise.all([
-      ewe.experiments.getFlags(),
-      messaging.app.get("recommendations")
-    ]);
-    aiSummariesRolledOut = isAiSummariesRolledOut(flags);
+    const recommendations = await messaging.app.get("recommendations");
     for (const recommendation of recommendations) {
       const subscription = {
         disabled: true,
         downloadStatus: null,
+        hidden: recommendation.hidden,
         homepage: null,
+        id: recommendation.id,
         languages: recommendation.languages,
         recommended: recommendation.type,
+        requires: recommendation.requires,
         title: recommendation.title,
         url: recommendation.url
       };
@@ -685,6 +669,42 @@ function setPrivacyConflict() {
   } else {
     acceptableAdsForm.classList.remove("show-warning");
   }
+}
+
+/**
+ * Checks if the installation is offered the language-only filter lists,
+ * which it gets next to EasyList instead of the combined ones
+ *
+ * @returns {boolean}
+ */
+function usesLanguageOnlyLists() {
+  return Object.values(subscriptionsMap).some(
+    ({ hidden, recommended, requires }) =>
+      recommended === "ads" && requires?.length > 0 && !hidden
+  );
+}
+
+/**
+ * Checks if EasyList is enabled. The filter lists that combine it with a
+ * language one aren't offered to installations that use language-only filter
+ * lists, so they don't count.
+ *
+ * @returns {boolean}
+ */
+function isEasyListEnabled() {
+  return Object.values(subscriptionsMap).some(
+    ({ disabled, id }) => id === EASYLIST_ID && disabled === false
+  );
+}
+
+/**
+ * Shows the EasyList notices while an installation that uses language-only
+ * filter lists doesn't have EasyList enabled
+ */
+function updateEasyListNotice() {
+  const isHidden = !usesLanguageOnlyLists() || isEasyListEnabled();
+  for (const notice of $$(".easylist-notice"))
+    notice.setAttribute("aria-hidden", isHidden);
 }
 
 /**
@@ -938,6 +958,13 @@ function execAction(action, element) {
         "options_general"
       );
       return true;
+    case "turn-on-easylist": {
+      const easylist = Object.values(subscriptionsMap).find(
+        ({ id }) => id === EASYLIST_ID
+      );
+      addEnableSubscription(easylist.url);
+      return true;
+    }
     case "update-all-subscriptions":
       browser.runtime.sendMessage({
         type: "subscriptions.update"
@@ -978,14 +1005,19 @@ function execActions(actions, element) {
 }
 
 function changeLanguageSubscription(url) {
+  // A language filter list that requires the current one, e.g. EasyList,
+  // keeps it instead of replacing it
+  const requiredIds = subscriptionsMap[url]?.requires || [];
   for (const key in subscriptionsMap) {
     const subscription = subscriptionsMap[key];
     const subscriptionType = subscription.recommended;
     if (subscriptionType == "ads" && subscription.disabled == false) {
-      browser.runtime.sendMessage({
-        type: "subscriptions.remove",
-        url: subscription.url
-      });
+      if (!requiredIds.includes(subscription.id)) {
+        browser.runtime.sendMessage({
+          type: "subscriptions.remove",
+          url: subscription.url
+        });
+      }
       browser.runtime.sendMessage({
         type: "subscriptions.add",
         url
@@ -1115,21 +1147,16 @@ function getListBoxItems(subscriptions) {
   };
 
   for (const subscription of subscriptions) {
-    const { recommended, url } = subscription;
+    const { hidden, recommended, url } = subscription;
     if (recommended === "allowing") continue;
 
     const key = recommended === "ads" ? recommended : "others";
     const label = getPrettyItemTitle(subscription, true);
     const selected = urls.has(url);
 
-    // Like in the General tab, the "Hide AI search summaries" list is only
-    // offered to users in the rollout, or to users who already added it
-    if (
-      recommended === AI_SUMMARIES_SUBSCRIPTION_TYPE &&
-      !isAiSummariesVisible(aiSummariesRolledOut, selected)
-    ) {
-      continue;
-    }
+    // Language filter lists of the other way of picking them are only shown
+    // to users who already added them
+    if (hidden && !selected) continue;
 
     // If subscription is premium, then it will not appear in the
     // advanced built-in filters
@@ -1220,17 +1247,16 @@ async function populateLists() {
   // Empty collections and lists
   for (const property in collections) collections[property].clearAll();
 
-  const [url, privacyUrl, additionalSubscriptionUrls, subscriptions] =
-    await Promise.all([
-      messaging.app.get("acceptableAdsUrl"),
-      messaging.app.get("acceptableAdsPrivacyUrl"),
-      messaging.prefs.get("additional_subscriptions"),
-      messaging.subscriptions.get()
-    ]);
+  const [url, privacyUrl, policyUrls, subscriptions] = await Promise.all([
+    messaging.app.get("acceptableAdsUrl"),
+    messaging.app.get("acceptableAdsPrivacyUrl"),
+    messaging.subscriptions.getPolicyUrls(),
+    messaging.subscriptions.get()
+  ]);
 
   acceptableAdsUrl = url;
   acceptableAdsPrivacyUrl = privacyUrl;
-  additionalSubscriptions = additionalSubscriptionUrls;
+  additionalSubscriptions = policyUrls;
 
   setAcceptableAds({ firstLoad: true });
 
@@ -1519,6 +1545,8 @@ function onSubscriptionMessage(action, subscription, ...args) {
           setPrivacyConflict();
           break;
       }
+
+      updateEasyListNotice();
     })
     .catch(dispatchError);
 }

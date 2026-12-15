@@ -17,74 +17,27 @@
 
 "use strict";
 
-function isMV3() {
-  return typeof chrome.declarativeNetRequest != "undefined";
-}
-
-if (isMV3()) {
-  importScripts("ewe-api.js", "custom-mv3-subscriptions.js", "polling.js");
-}
+importScripts("ewe-api.js", "custom-mv3-subscriptions.js");
 
 let startupInfo = {
-  heavyDependenciesPath: "/ewe-heavy-dependencies.js"
+  heavyDependenciesPath: "/ewe-heavy-dependencies.js",
+  bundledSubscriptionsPath: "subscriptions",
+  // eslint-disable-next-line no-undef
+  bundledSubscriptions: customMV3Subscriptions
 };
 
-if (isMV3()) {
-  startupInfo.bundledSubscriptionsPath = "subscriptions";
-  // eslint-disable-next-line no-undef
-  startupInfo.bundledSubscriptions = customMV3Subscriptions;
-}
-
 EWE.start(startupInfo).then(async firstRun => {
-  EWE.testing.enableDebugOutput(true);
   if (firstRun.warnings.length > 0) {
     console.warn("EWE startup warnings: ", firstRun.warnings);
   }
 
-  const subscriptions = isMV3() ? [
+  const subscriptions = [
     "https://easylist-downloads.adblockplus.org/v3/full/easylist.txt",
     "https://easylist-downloads.adblockplus.org/v3/full/abp-filters-anti-cv.txt",
     "https://easylist-downloads.adblockplus.org/v3/full/exceptionrules.txt",
     "https://easylist-downloads.adblockplus.org/v3/full/cookie-filter-list.txt"
-  ] : [
-    "https://easylist-downloads.adblockplus.org/easylist.txt",
-    "https://easylist-downloads.adblockplus.org/abp-filters-anti-cv.txt",
-    "https://easylist-downloads.adblockplus.org/exceptionrules.txt",
-    "https://easylist-downloads.adblockplus.org/cookie-filter-list.txt"
   ];
-
-  let errors = [];
-  try {
-    for (let url of subscriptions) {
-      await EWE.subscriptions.add(url);
-    }
+  for (let url of subscriptions) {
+    await EWE.subscriptions.add(url);
   }
-  catch (err) {
-    errors.push(err.message);
-  }
-
-  if (errors.length === 0) {
-    try {
-      await polling.wait(async() => { // eslint-disable-line no-undef
-        errors = [];
-        const addedSubs = await EWE.subscriptions.getSubscriptions();
-
-        for (let {url, diffURL, downloadStatus, enabled} of addedSubs) {
-          if (!enabled || downloadStatus != "synchronize_ok") {
-            errors.push(JSON.stringify({
-              url, diffURL, downloadStatus, enabled
-            }));
-          }
-        }
-
-        return errors.length == 0;
-      }, 5000);
-    }
-    catch (err) {
-      // The errors array will be populated with the error message
-      console.warn(err);
-    }
-  }
-
-  chrome.tabs.create({url: `status.html?errors=${errors.join(";")}`});
 });

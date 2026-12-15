@@ -79,6 +79,7 @@ vi.mock("@eyeo/webext-ad-filtering-solution", () => ({
   },
   remoteConfig: {
     getRevisionId: vi.fn().mockResolvedValue("mock-er"),
+    recordSeen: vi.fn().mockResolvedValue(undefined),
   },
   cohorts: {
     getEncodedCohorts: vi.fn().mockResolvedValue("mock-ca"),
@@ -366,6 +367,49 @@ describe("reverse-trial background", () => {
         installDate: expect.any(Number),
         reverseTrialStartDate: expect.any(Number),
       });
+    });
+
+    it("records a step before the last one as a reveal dialog seen", async () => {
+      const params = createMockParams({ [STEP_PREF_KEY]: 0 });
+      await start(params);
+
+      await sendDialogShown(2);
+
+      expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledTimes(1);
+      expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledWith(
+        "reverseTrialRevealDialog",
+      );
+    });
+
+    it("records the last step as an end dialog seen", async () => {
+      const params = createMockParams({ [STEP_PREF_KEY]: 2 });
+      await start(params);
+
+      await sendDialogShown(3);
+
+      expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledTimes(1);
+      expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledWith(
+        "reverseTrialEndDialog",
+      );
+    });
+
+    it("does not record a step that isn't in the config as seen", async () => {
+      const params = createMockParams({ [STEP_PREF_KEY]: 0 });
+      await start(params);
+
+      await sendDialogShown(99);
+
+      expect(ewe.remoteConfig.recordSeen).not.toHaveBeenCalled();
+    });
+
+    it("does not record a dialog as seen without a valid config", async () => {
+      mockFlags({ config: null });
+      const params = createMockParams({ [STEP_PREF_KEY]: 0 });
+      await start(params);
+
+      await sendDialogShown(1);
+
+      expect(ewe.remoteConfig.recordSeen).not.toHaveBeenCalled();
     });
 
     it("does not set trialStartDate or call enable() if a trial is already in progress", async () => {

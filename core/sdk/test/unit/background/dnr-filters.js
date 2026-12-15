@@ -129,4 +129,134 @@ describe("DNR subscription updates", function() {
     ),
     "synchronize_dnr_error"
   );
+
+  describe("removing orphaned dynamic filters", function() {
+    const added = {id: "added-id", url: "https://example.com/added.txt"};
+    const disabled = {
+      id: "disabled-id", url: "https://example.com/disabled.txt",
+      disabled: true
+    };
+    let dynamicRuleUpdates;
+
+    beforeEach(function() {
+      dynamicRuleUpdates = [];
+      Object.assign(env.browser.declarativeNetRequest, {
+        async getDynamicRules() {
+          return [];
+        },
+        async updateDynamicRules(options) {
+          dynamicRuleUpdates.push(options);
+        }
+      });
+    });
+
+    async function removeOrphanedDynamicFilters(dynamicFilters,
+                                                subscriptions) {
+      global.prefs.dynamic_filters = dynamicFilters;
+      env.setFilterStorageSubscriptions(subscriptions);
+      await dnrFilters.init();
+      await dnrFilters.removeOrphanedDynamicFilters();
+      return new Map(global.prefs.dynamic_filters);
+    }
+
+    it("removes the filters of removed or disabled subscriptions, with their rules", async function() {
+      const filters = await removeOrphanedDynamicFilters([
+        ["||removed.invalid^", {ruleIds: [1, 2], subscriptionIds: ["gone"]}],
+        ["||disabled.invalid^",
+         {ruleIds: [3], subscriptionIds: [disabled.id]}],
+        ["||added.invalid^", {ruleIds: [4], subscriptionIds: [added.id]}]
+      ], [added, disabled]);
+
+      expect([...filters.keys()]).toEqual(["||added.invalid^"]);
+      expect(dynamicRuleUpdates).toEqual([{removeRuleIds: [1, 2, 3]}]);
+    });
+
+    it("keeps a filter that an enabled subscription has too", async function() {
+      const filters = await removeOrphanedDynamicFilters([
+        ["||shared.invalid^",
+         {ruleIds: [1], subscriptionIds: ["gone", disabled.id, added.id]}]
+      ], [added, disabled]);
+
+      expect(filters.get("||shared.invalid^").subscriptionIds)
+        .toEqual([added.id]);
+      expect(dynamicRuleUpdates).toEqual([]);
+    });
+
+    it("leaves the user's filters and those of enabled subscriptions alone", async function() {
+      const custom = {url: "https://example.com/custom.txt"};
+      const dynamicFilters = [
+        ["||user.invalid^", {ruleIds: [1], subscriptionIds: [null]}],
+        ["||older-user.invalid^", {ruleIds: [2]}],
+        ["||custom.invalid^", {ruleIds: [3], subscriptionIds: [custom.url]}],
+        ["||added.invalid^", {ruleIds: [4], subscriptionIds: [added.id]}]
+      ];
+
+      await removeOrphanedDynamicFilters(dynamicFilters, [custom, added]);
+
+      // Not even saved again, since nothing changed
+      expect(global.prefs.dynamic_filters).toBe(dynamicFilters);
+      expect(dynamicRuleUpdates).toEqual([]);
+    });
+
+    it("skips stored data it can't make sense of", async function() {
+      const filters = await removeOrphanedDynamicFilters([
+        ["||malformed-ids.invalid^", {ruleIds: [1], subscriptionIds: "gone"}],
+        ["||malformed-rules.invalid^",
+         {ruleIds: "a", subscriptionIds: ["gone"]}]
+      ], [added]);
+
+      expect([...filters.keys()]).toEqual(["||malformed-ids.invalid^"]);
+      expect(dynamicRuleUpdates).toEqual([]);
+    });
+  });
+});
+
+describe("DNR filters with an empty filter list", function() {
+  let dnrFilters;
+  let dynamicFiltersWrites;
+
+  beforeEach(async function() {
+    env.configure();
+    env.setFilterStorageSubscriptions([]);
+    dynamicFiltersWrites = 0;
+    env.setPrefs({
+      get dynamic_filters() {
+        return [];
+      },
+      set dynamic_filters(value) {
+        dynamicFiltersWrites++;
+      }
+    });
+    env.navigator.locks = {
+      request: async(name, callback) => callback()
+    };
+    // Needed to load dnr-filters.js: the WebExtension polyfill checks
+    // `chrome.runtime.id` and browser detection reads the user agent.
+    global.chrome = {runtime: {id: "test-extension"}};
+    env.navigator.userAgent = "Chrome/130.0.0.0";
+    Object.assign(env.browser.declarativeNetRequest, {
+      async getDynamicRules() {
+        return [];
+      },
+      async getSessionRules() {
+        return [];
+      },
+      async updateDynamicRules() {}
+    });
+    dnrFilters = await mock("dnr-filters.js", ["#adblockpluscore"]);
+  });
+
+  afterEach(function() {
+    delete global.chrome;
+  });
+
+  // The tab navigation and tab close handlers in filters.js call
+  // `filters.remove([])` for tabs without tab-scoped filters.
+  it("does not write dynamic filters to storage", async function() {
+    await dnrFilters.removeOrDisableFilters([], true);
+    await dnrFilters.removeOrDisableFilters([], false);
+    await dnrFilters.enableFilters([]);
+
+    expect(dynamicFiltersWrites).toBe(0);
+  });
 });

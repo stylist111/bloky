@@ -340,6 +340,15 @@
   "options_language_empty": {
     "message": "У вас нет фильтров для определенных языков."
   },
+  "options_easylist_notice_title": {
+    "message": "EasyList отключён."
+  },
+  "options_easylist_notice_description": {
+    "message": "Для блокировки рекламы на большинстве сайтов Adblock Plus нужен этот список, поэтому рекомендуем всегда держать его включённым."
+  },
+  "options_easylist_notice_turn_on": {
+    "message": "Включить EasyList"
+  },
   "options_language_filter_list": {
     "message": "Списки языковых фильтров"
   },

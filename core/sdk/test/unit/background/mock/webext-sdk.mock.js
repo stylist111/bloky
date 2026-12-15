@@ -21,6 +21,10 @@ export let filterEngine = {
       // eslint-disable-next-line no-undef
       return global.filterStorageSubscriptions;
     },
+    get firstRun() {
+      // eslint-disable-next-line no-undef
+      return global.filterStorageFirstRun === true;
+    },
     hasSubscription(subscription) {
       // eslint-disable-next-line no-undef
       return global.filterStorageSubscriptions.includes(subscription);
@@ -34,6 +38,9 @@ export let filterEngine = {
       global.filterStorageSubscriptions =
         // eslint-disable-next-line no-undef
         global.filterStorageSubscriptions.filter(it => it !== subscription);
+    },
+    updateSubscriptionFilters(subscription, filterText) {
+      subscription.filterCount = filterText.length;
     },
     synchronizer: {
       isExecuting() {
@@ -67,7 +74,18 @@ export function getFilterTextByRuleId(id) {
 
 export let IO = {};
 
-export function disableDynamicRules() {}
+/**
+ * Records the subscription in `global.dynamicRulesDisabledFor`, if a test has
+ * set it to an array.
+ * @param {string} subscriptionId The ID of the subscription.
+ */
+export function disableDynamicRules(subscriptionId) {
+  // eslint-disable-next-line no-undef
+  if (global.dynamicRulesDisabledFor) {
+    // eslint-disable-next-line no-undef
+    global.dynamicRulesDisabledFor.push(subscriptionId);
+  }
+}
 export function restoreDynamicRules() {}
 export function isDnrSubscriptionUpdating(url) {}
 export async function _awaitSavingComplete() {}

@@ -354,17 +354,35 @@ async function dismissOpenDialogs(): Promise<void> {
  * impression is only counted for the extension that truly displayed the
  * OPD — when both AdBlock and Adblock Plus are installed, the one that
  * loses the shared-DOM render race never sends this message.
+ *
+ * Also records the dialog as seen for the SDK's facts: the last configured
+ * step is the trial end dialog, any earlier step is a reveal dialog.
  */
-function dialogShownHandler(
+async function dialogShownHandler(
   message: { touchPointStep: number },
   params: StartInfo,
-): void {
+): Promise<void> {
   serverLogger.info("dialog_shown", {
     touchPointStep: message.touchPointStep,
     installDate: (params.prefs.get("installDate") as number | undefined) ?? 0,
     reverseTrialStartDate:
       (params.prefs.get(TRIAL_START_DATE_PREF_KEY) as number | undefined) ?? 0,
   });
+
+  const flags = await ewe.experiments.getFlags();
+  const config = getRemoteOpdConfig(
+    findFlagByPrefix(flags, TOUCH_POINT_CONFIG_FLAG_PREFIX),
+    params.allowedUrlHosts,
+  );
+  if (!config || !getStepById(config, message.touchPointStep)) {
+    return;
+  }
+
+  await ewe.remoteConfig.recordSeen(
+    message.touchPointStep === getLastStepId(config)
+      ? "reverseTrialEndDialog"
+      : "reverseTrialRevealDialog",
+  );
 }
 
 /**
@@ -403,8 +421,8 @@ export async function start(params: StartInfo): Promise<void> {
   );
   params.port.on(
     DIALOG_SHOWN_MESSAGE_TYPE,
-    (message: { touchPointStep: number }) => {
-      dialogShownHandler(message, params);
+    async (message: { touchPointStep: number }) => {
+      await dialogShownHandler(message, params);
     },
   );
 

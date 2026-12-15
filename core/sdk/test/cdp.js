@@ -28,6 +28,7 @@ import {isChromiumBased, isFirefox, Page, setMinTimeout, executeScript, isMV3,
         waitForAssertion, clearRequestLogs, getRequestLogs, setEndpointResponse,
         clearEndpointResponse, waitForSubscriptionToBeSynchronized} from "./utils.js";
 import {base64ToArrayBuffer} from "#adblockpluscore/lib/rsa.js";
+import {sha256Prefix} from "../src/all/hashing.js";
 import {limitPromiseDuration} from "./polling.js";
 import {subAcceptableAdsLive} from "./fixtures/subscriptions.js";
 import {cohortsConfig, defaultFacts} from "./fixtures/cohorts.js";
@@ -1117,6 +1118,115 @@ describe("CDP", function() {
       else {
         expect(ruleCapacityAttributes).toEqual([]);
       }
+
+      const filterListsLedger = payload.client_attributes.find(
+        ({key}) => key == "filter_lists_ledger"
+      );
+      const rulesetState = isMV3() ? "(:ruleset_(enabled|disabled))?" : "";
+      const ledgerValue = new RegExp(
+        `^[0-9a-f]{12}:(absent|(enabled|disabled|removed):[a-z_]+${rulesetState})$`
+      );
+      const languageHash = await sha256Prefix("language_filter_lists");
+      const languageApplied = isMV3() ? ":applied_\\d+" : "";
+      const languageValue =
+        new RegExp(`^${languageHash}:requested_\\d+${languageApplied}$`);
+      expect(filterListsLedger).toBeDefined();
+      expect(filterListsLedger.values.length).toBeGreaterThan(0);
+      const isLanguageValue = value => value.startsWith(`${languageHash}:`);
+      expect(filterListsLedger.values.filter(isLanguageValue))
+        .toEqual([expect.stringMatching(languageValue)]);
+      for (const value of filterListsLedger.values) {
+        if (!isLanguageValue(value)) {
+          expect(value).toMatch(ledgerValue);
+        }
+      }
+    });
+
+    describe("language_only_filter_lists", function() {
+      let originalMarker;
+
+      beforeEach(async function() {
+        originalMarker =
+          await EWE.testing._getPrefs("language_only_filter_lists");
+      });
+
+      afterEach(async function() {
+        await EWE.testing._setPrefs(
+          "language_only_filter_lists", originalMarker
+        );
+      });
+
+      for (const [marker, value] of [["recovery", "recovery"],
+                                     [null, "undefined"]]) {
+        it(`sends "${value}" when the marker is ${marker}`, async function() {
+          await EWE.testing._setPrefs("language_only_filter_lists", marker);
+          await new Page(`${CROSS_DOMAIN_URL}/image.html`).loaded;
+          await startMetricsUploaderWithTestArgs();
+
+          let payload;
+          await waitForAssertion(async() => {
+            let requestLogs = await getRequestLogs(CDP_PHASE_3_ARGS.pingUrl);
+            expect(requestLogs).toHaveLength(1);
+            payload = requestLogs[0].body.payload;
+          }, LOGS_WAIT_INTERVAL_MS);
+
+          expect(payload.client_attributes).toContainEqual(
+            {key: "language_only_filter_lists", value}
+          );
+        });
+      }
+    });
+
+    it("sends idb_data_loss", async function() {
+      await new Page(`${CROSS_DOMAIN_URL}/image.html`).loaded;
+      await startMetricsUploaderWithTestArgs();
+
+      let payload;
+      await waitForAssertion(async() => {
+        let requestLogs = await getRequestLogs(CDP_PHASE_3_ARGS.pingUrl);
+        expect(requestLogs).toHaveLength(1);
+        payload = requestLogs[0].body.payload;
+      }, LOGS_WAIT_INTERVAL_MS);
+
+      expect(payload.client_attributes).toContainEqual(
+        {key: "idb_data_loss", value: "none"}
+      );
+    });
+
+    it("sends combined_lists", async function() {
+      await new Page(`${CROSS_DOMAIN_URL}/image.html`).loaded;
+      await startMetricsUploaderWithTestArgs();
+
+      let payload;
+      await waitForAssertion(async() => {
+        let requestLogs = await getRequestLogs(CDP_PHASE_3_ARGS.pingUrl);
+        expect(requestLogs).toHaveLength(1);
+        payload = requestLogs[0].body.payload;
+      }, LOGS_WAIT_INTERVAL_MS);
+
+      expect(payload.client_attributes).toContainEqual(
+        {key: "combined_lists", value: "0"}
+      );
+    });
+
+    it("sends debug_add_defaults", async function() {
+      await new Page(`${CROSS_DOMAIN_URL}/image.html`).loaded;
+      await startMetricsUploaderWithTestArgs();
+
+      let payload;
+      await waitForAssertion(async() => {
+        let requestLogs = await getRequestLogs(CDP_PHASE_3_ARGS.pingUrl);
+        expect(requestLogs).toHaveLength(1);
+        payload = requestLogs[0].body.payload;
+      }, LOGS_WAIT_INTERVAL_MS);
+
+      // Other tests add the default subscriptions, so any state can be left.
+      expect(payload.client_attributes).toContainEqual({
+        key: "debug_add_defaults",
+        value: expect.stringMatching(
+          /^(none|skipped|running|completed:[\d.]+:\d+|interrupted:(browser_restarted|same_session))$/
+        )
+      });
     });
 
     describe("ping_id_mint_count", function() {
@@ -1179,6 +1289,80 @@ describe("CDP", function() {
         await startMetricsUploaderWithTestArgs();
 
         expect(await getFirstPingMintCount()).toEqual("2");
+      });
+    });
+
+    describe("active_device_count", function() {
+      const FLAG = "active-device-count";
+
+      async function getFirstPingActiveDeviceCount() {
+        let payload;
+        await waitForAssertion(async() => {
+          let requestLogs = await getRequestLogs(CDP_PHASE_3_ARGS.pingUrl);
+          expect(requestLogs).toHaveLength(1);
+          payload = requestLogs[0].body.payload;
+        }, LOGS_WAIT_INTERVAL_MS);
+
+        return payload.client_attributes
+          .find(({key}) => key == "active_device_count")?.value;
+      }
+
+      async function getActiveDeviceKeys() {
+        const stored = await browser.storage.sync.get(null);
+        return Object.keys(stored).filter(key => key.startsWith("activeDevice:"));
+      }
+
+      async function removeActiveDeviceData() {
+        await browser.storage.sync.remove(await getActiveDeviceKeys());
+        await browser.storage.local.remove("ewe:activeDeviceId");
+      }
+
+      async function sendFirstPing() {
+        await new Page(`${TEST_PAGES_URL}/image.html`).loaded;
+        await startMetricsUploaderWithTestArgs();
+        return await getFirstPingActiveDeviceCount();
+      }
+
+      before(function() {
+        // Firefox blocks storage.sync for the test extension's temporary ID.
+        if (isFirefox()) {
+          this.skip();
+        }
+      });
+
+      beforeEach(async function() {
+        await removeActiveDeviceData();
+        await EWE.testing.resetCdpMetricsUploader();
+      });
+
+      afterEach(async function() {
+        await EWE.experiments.clearFlagOverride(FLAG);
+        await removeActiveDeviceData();
+      });
+
+      it("reports 1 for a single device while the flag is on", async function() {
+        await EWE.experiments.overrideFlag(FLAG, true);
+
+        expect(await sendFirstPing()).toEqual("1");
+        expect(await getActiveDeviceKeys()).toHaveLength(1);
+      });
+
+      it("reports nothing and writes nothing while the flag is off", async function() {
+        expect(await sendFirstPing()).toBeUndefined();
+        expect(await getActiveDeviceKeys()).toEqual([]);
+      });
+
+      it("removes this device's data once the flag is turned off", async function() {
+        await EWE.experiments.overrideFlag(FLAG, true);
+        expect(await sendFirstPing()).toEqual("1");
+
+        await EWE.experiments.overrideFlag(FLAG, false);
+        await EWE.testing.stopCdpMetricsUploader();
+        await clearCdpStorage();
+        await clearRequestLogs();
+
+        expect(await sendFirstPing()).toBeUndefined();
+        expect(await getActiveDeviceKeys()).toEqual([]);
       });
     });
 

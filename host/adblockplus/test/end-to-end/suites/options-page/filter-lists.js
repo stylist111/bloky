@@ -23,7 +23,8 @@ import {
   clickOnDisplayedElement,
   findUrl,
   clickAndSendKeys,
-  waitForNotDisplayed
+  waitForNotDisplayed,
+  wait
 } from "@eyeo/test-utils/driver";
 import {
   getOptionsHandle,
@@ -54,7 +55,7 @@ import {
   checkSubscriptionsState,
   changeLanguageFilterList,
   clickFLAndCheck,
-  setAiSummariesRollout
+  isFLInCorrectState
 } from "../../utils/page.js";
 import {
   getDefaultFilterLists,
@@ -63,6 +64,53 @@ import {
   aiSummariesFilterList
 } from "../../utils/dataset.js";
 
+// A filter list that was just added or turned on may still be updating
+const addedListStateOptions = {
+  timeout: 5000,
+  regexp: /Just now|minutes ago|Updating/
+};
+
+// A filter list toggle flips before the background handles the click
+async function waitForBackgroundState(name, enable) {
+  await wait(
+    () => isFLInCorrectState(name, { enable }),
+    3000,
+    `"${name}" wasn't ${enable ? "enabled" : "disabled"} in the background`
+  );
+}
+
+// Removes the given filter lists and adds or enables EasyList through the
+// background, so that it also works after a test failed part way
+async function restoreEasyListOnly(titles) {
+  await driver.executeScript(async (removedTitles) => {
+    const send = (message) => browser.runtime.sendMessage(message);
+    const subscriptions = await send({ type: "subscriptions.get" });
+    for (const { title, url } of subscriptions) {
+      if (removedTitles.includes(title)) {
+        await send({ type: "subscriptions.remove", url });
+      }
+    }
+
+    const easylist = subscriptions.find(({ title }) => title === "EasyList");
+    if (!easylist) {
+      const recommendations = await send({
+        type: "subscriptions.getRecommendations"
+      });
+      const { url } = recommendations.find(({ title }) => title === "EasyList");
+      await send({ type: "subscriptions.add", url });
+    } else if (easylist.disabled) {
+      await send({
+        type: "subscriptions.toggle",
+        keepInstalled: true,
+        url: easylist.url
+      });
+    }
+  }, titles);
+}
+
+const combinedPolishUrl =
+  "https://easylist-downloads.adblockplus.org/v3/full/easylistpolish+easylist.txt";
+
 async function setFilterListUrl(url) {
   await clickOnDisplayedElement("#filterlist-by-url-wrap");
   await clickAndSendKeys("#import-list-url", url);
@@ -70,14 +118,6 @@ async function setFilterListUrl(url) {
 }
 
 export default () => {
-  before(async function () {
-    // The AI search summaries option is only shown to users in the rollout
-    await setAiSummariesRollout(true);
-  });
-
-  after(async function () {
-    await setAiSummariesRollout(false);
-  });
   beforeEach(async function () {
     await initOptionsAdvancedTab(getOptionsHandle());
   });
@@ -99,9 +139,11 @@ export default () => {
       } else if (text === "LANGUAGE FILTER LISTS") {
         // This is a UI label, not a filterlist
         continue;
-      } else if (text.startsWith("IndianList+EasyList")) {
-        // See getBuiltinFilterLists()
-        text = "IndianList+EasyList";
+      } else if (text.startsWith("IndianList (")) {
+        // The Indian list's title has non-ASCII language names, which vary
+        // across E2E environments, so only the list name is compared. See
+        // getBuiltinFilterLists()
+        text = "IndianList";
       }
 
       actualFilterLists.push(text);
@@ -209,22 +251,33 @@ export default () => {
 
   it("changes the default language filter list", async function () {
     const defaultLangName = "English";
-    const changedLangName = "Deutsch + English";
+    const changedLangName = "Deutsch";
 
     await initOptionsGeneralTab(getOptionsHandle());
-    await changeLanguageFilterList(defaultLangName, changedLangName);
+    // Deutsch requires EasyList, so English stays after the change
+    await changeLanguageFilterList(defaultLangName, changedLangName, {
+      isBeforeRequired: true
+    });
     // Cleanup
-    await changeLanguageFilterList(changedLangName, defaultLangName);
+    await removeLanguageFilterList(changedLangName);
   });
 
   it("adds and removes a built in language filter list", async function () {
-    const langNameAdvancedTab = "EasyList Polish+EasyList";
-    const langNameGeneralTab = "polski + English";
+    const langNameAdvancedTab = "EasyList Polish";
+    const langNameGeneralTab = "polski";
 
     // Add filterlist on advanced tab
     await addLanguageFilterList(langNameAdvancedTab, {
       isOptionsGeneralTab: false
     });
+    // EasyList, which it requires, was already there and stays enabled
+    await checkSubscriptionsState(
+      [
+        { name: "EasyList", enabled: true },
+        { name: langNameAdvancedTab, enabled: true }
+      ],
+      addedListStateOptions
+    );
 
     // Check filterlist was added on general tab
     await initOptionsGeneralTab(getOptionsHandle());
@@ -235,6 +288,123 @@ export default () => {
 
     // Remove filterlist in general tab
     await removeLanguageFilterList(langNameGeneralTab);
+  });
+
+  it("adds or enables the filter lists a language filter list requires", async function () {
+    const { filterlist, trashBtn, toggle } = getFLSelectors("EasyList");
+    const polishToggle = getFLSelectors("EasyList Polish").toggle;
+
+    try {
+      // Remove EasyList, then add Deutsch, which requires it
+      await clickOnDisplayedElement(trashBtn, { timeout: 4000 });
+      await waitForNotDisplayed(filterlist);
+      await initOptionsGeneralTab(getOptionsHandle());
+      await addLanguageFilterList("Deutsch", { isOptionsGeneralTab: true });
+      await checkSubscriptionsState(
+        [
+          { name: "EasyList", enabled: true },
+          { name: "EasyList Germany", enabled: true }
+        ],
+        addedListStateOptions
+      );
+
+      // Disable EasyList, then add polski, which requires it too
+      await clickFLCheckboxAndCheck(toggle, {
+        enable: false,
+        isToggle: true,
+        name: "EasyList"
+      });
+      await waitForBackgroundState("EasyList", false);
+      await addLanguageFilterList("EasyList Polish", {
+        isOptionsGeneralTab: false
+      });
+      await checkSubscriptionsState(
+        [
+          { name: "EasyList", enabled: true },
+          { name: "EasyList Polish", enabled: true }
+        ],
+        addedListStateOptions
+      );
+
+      // Disable EasyList and polski, then turn polski back on
+      await clickFLCheckboxAndCheck(toggle, {
+        enable: false,
+        isToggle: true,
+        name: "EasyList"
+      });
+      await waitForBackgroundState("EasyList", false);
+      await clickFLCheckboxAndCheck(polishToggle, {
+        enable: false,
+        isToggle: true,
+        name: "EasyList Polish"
+      });
+      await waitForBackgroundState("EasyList Polish", false);
+      await clickFLCheckboxAndCheck(polishToggle, {
+        enable: true,
+        isToggle: true,
+        name: "EasyList Polish"
+      });
+      await checkSubscriptionsState(
+        [
+          { name: "EasyList", enabled: true },
+          { name: "EasyList Polish", enabled: true }
+        ],
+        addedListStateOptions
+      );
+    } finally {
+      await restoreEasyListOnly(["EasyList Germany", "EasyList Polish"]);
+    }
+  });
+
+  it("shows the EasyList notice while EasyList is off", async function () {
+    const { filterlist, trashBtn, toggle } = getFLSelectors("EasyList");
+    const generalNotice = "#easylist-notice-general";
+    const advancedNotice = "#easylist-notice-advanced";
+    const turnOnButton = '[data-action="turn-on-easylist"]';
+
+    try {
+      // Removing EasyList shows the notice, also without a language list
+      await clickOnDisplayedElement(trashBtn, { timeout: 4000 });
+      await waitForNotDisplayed(filterlist);
+      await getDisplayedElement(advancedNotice, { timeout: 3000 });
+
+      // Its button adds EasyList back
+      await clickOnDisplayedElement(`${advancedNotice} ${turnOnButton}`);
+      await getDisplayedElement(filterlist, { timeout: 5000 });
+      await waitForBackgroundState("EasyList", true);
+      await waitForNotDisplayed(advancedNotice, { timeout: 3000 });
+
+      // With Deutsch, turning EasyList off shows the notice in both tabs
+      await initOptionsGeneralTab(getOptionsHandle());
+      await addLanguageFilterList("Deutsch", { isOptionsGeneralTab: true });
+      await initOptionsAdvancedTab(getOptionsHandle());
+      await clickFLCheckboxAndCheck(toggle, {
+        enable: false,
+        isToggle: true,
+        name: "EasyList"
+      });
+      await waitForBackgroundState("EasyList", false);
+      const title = await getDisplayedElement(`${advancedNotice} strong`, {
+        timeout: 3000
+      });
+      expect(await title.getText()).toEqual("EasyList is turned off.");
+      await initOptionsGeneralTab(getOptionsHandle());
+      await getDisplayedElement(generalNotice, { timeout: 3000 });
+
+      // It's still shown when the settings page is opened again
+      await driver.navigate().refresh();
+      await initOptionsGeneralTab(getOptionsHandle());
+      await getDisplayedElement(generalNotice, { timeout: 5000 });
+
+      // Its button turns EasyList back on
+      await clickOnDisplayedElement(`${generalNotice} ${turnOnButton}`);
+      await waitForBackgroundState("EasyList", true);
+      await waitForNotDisplayed(generalNotice, { timeout: 3000 });
+      await initOptionsAdvancedTab(getOptionsHandle());
+      await waitForNotDisplayed(advancedNotice, { timeout: 3000 });
+    } finally {
+      await restoreEasyListOnly(["EasyList Germany"]);
+    }
   });
 
   it("removes and adds back a filter list", async function () {
@@ -272,6 +442,92 @@ export default () => {
       timeout: 5000,
       displayedTimeout: 1000
     });
+  });
+
+  it("adds the filter lists a combined language filter list includes via URL", async function () {
+    try {
+      await setFilterListUrl(combinedPolishUrl);
+      await checkSubscriptionsState(
+        [
+          { name: "EasyList", enabled: true },
+          { name: "EasyList Polish", enabled: true }
+        ],
+        addedListStateOptions
+      );
+
+      const addedUrls = await driver.executeScript(async () => {
+        const subscriptions = await browser.runtime.sendMessage({
+          type: "subscriptions.get"
+        });
+        return subscriptions.map(({ url }) => url);
+      });
+      expect(addedUrls).not.toContain(combinedPolishUrl);
+    } finally {
+      await restoreEasyListOnly(["EasyList Polish"]);
+    }
+  });
+
+  it("turns on the filter lists a combined language filter list includes via URL", async function () {
+    try {
+      // EasyList Polish is installed but turned off
+      await driver.executeScript(async (title) => {
+        const send = (message) => browser.runtime.sendMessage(message);
+        const recommendations = await send({
+          type: "subscriptions.getRecommendations"
+        });
+        const { url } = recommendations.find((each) => each.title === title);
+        await send({ type: "subscriptions.add", url, title });
+        await send({ type: "subscriptions.toggle", url, keepInstalled: true });
+      }, "EasyList Polish");
+      await waitForBackgroundState("EasyList Polish", false);
+
+      await setFilterListUrl(combinedPolishUrl);
+
+      await waitForBackgroundState("EasyList Polish", true);
+      await checkSubscriptionsState(
+        [
+          { name: "EasyList", enabled: true },
+          { name: "EasyList Polish", enabled: true }
+        ],
+        addedListStateOptions
+      );
+    } finally {
+      await restoreEasyListOnly(["EasyList Polish"]);
+    }
+  });
+
+  it("locks the filter lists that a combined language filter list in an admin policy includes", async function () {
+    const setPolicy = (urls) =>
+      driver.executeScript(
+        (value) =>
+          browser.runtime.sendMessage({
+            type: "prefs.set",
+            key: "additional_subscriptions",
+            value
+          }),
+        urls
+      );
+
+    try {
+      await setPolicy([combinedPolishUrl]);
+      await driver.executeScript(
+        (url) =>
+          browser.runtime.sendMessage({ type: "subscriptions.add", url }),
+        combinedPolishUrl
+      );
+      await driver.navigate().refresh();
+      await initOptionsAdvancedTab(getOptionsHandle());
+
+      for (const name of ["EasyList", "EasyList Polish"]) {
+        const { filterlist, trashBtn } = getFLSelectors(name);
+        const row = await getDisplayedElement(filterlist, { timeout: 5000 });
+        expect(await row.getAttribute("class")).toContain("preconfigured");
+        await waitForNotDisplayed(trashBtn);
+      }
+    } finally {
+      await setPolicy([]);
+      await restoreEasyListOnly(["EasyList Polish"]);
+    }
   });
 
   it("updates all filter lists", async function () {

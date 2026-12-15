@@ -159,6 +159,7 @@ function openNotificationLink(link) {
     for (let recommendation of ewe.subscriptions.getRecommendations()) {
       if (
         recommendation.type != type ||
+        recommendation.hidden ||
         !recommendation.languages.includes(locale)
       )
         continue;

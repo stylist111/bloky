@@ -313,7 +313,7 @@ class NotSelector {
 
   *getSelectors(prefix, subtree, targets) {
     for (let element of this.getElements(prefix, subtree, targets)) {
-      yield [makeSelector(element), element];
+      yield [makeSelector(element), subtree];
     }
   }
 
@@ -374,7 +374,7 @@ class HasSelector {
 
   *getSelectors(prefix, subtree, targets) {
     for (let element of this.getElements(prefix, subtree, targets)) {
-      yield [makeSelector(element), element];
+      yield [makeSelector(element), subtree];
     }
   }
 
@@ -453,15 +453,25 @@ class ContainsSelector {
     this.dependsOnCharacterData = true;
 
     this._regexp = makeRegExpParameter(textContent);
+    // A match in an element's text is also a match in its ancestors' text,
+    // unless the regexp depends on the text around the match (anchors, word
+    // boundaries or lookarounds). Otherwise, nested elements can only match
+    // if their ancestor does. Escaped characters other than \b and \B are
+    // literals, so they're removed before checking.
+    this._nestedMatchImpliesAncestorMatch = !this._regexp ||
+      !/[\^$]|\\[bB]|\(\?<?[=!]/.test(
+        this._regexp.source.replace(/\\[^bB]/g, "")
+      );
   }
 
-  *getSelectors(prefix, subtree, targets) {
-    for (let element of this.getElements(prefix, subtree, targets)) {
+  *getSelectors(prefix, subtree, targets, matchElement = null) {
+    for (let element of
+      this.getElements(prefix, subtree, targets, matchElement)) {
       yield [makeSelector(element), subtree];
     }
   }
 
-  *getElements(prefix, subtree, targets) {
+  *getElements(prefix, subtree, targets, matchElement = null) {
     let actualPrefix = (!prefix || incompletePrefixRegexp.test(prefix)) ?
       prefix + "*" : prefix;
 
@@ -472,16 +482,19 @@ class ContainsSelector {
       for (let element of elements) {
         // For a filter like div:-abp-contains(Hello) and a subtree like
         // <div id="a"><div id="b"><div id="c">Hello</div></div></div>
-        // we're only interested in div#a
-        if (lastRoot && lastRoot.contains(element)) {
+        // we're only interested in div#a, unless we're checking the match
+        // on a specific matchElement.
+        if (lastRoot && lastRoot.contains(element) &&
+            !(matchElement && element.contains(matchElement))) {
           yield null;
           continue;
         }
 
-        lastRoot = element;
-
+        // Elements nested in an element unrelated to the targets are
+        // unrelated too.
         if (targets && !targets.some(target => element.contains(target) ||
                                                target.contains(element))) {
+          lastRoot = element;
           yield null;
           continue;
         }
@@ -491,9 +504,13 @@ class ContainsSelector {
         }
 
         if (this._regexp && this._regexp.test(element.textContent)) {
+          lastRoot = element;
           yield element;
         }
         else {
+          if (this._nestedMatchImpliesAncestorMatch) {
+            lastRoot = element;
+          }
           yield null;
         }
       }
@@ -631,8 +648,11 @@ class Pattern {
    * @param {Node} subtree the subtree we work on
    * @param {Node[]} [targets] the nodes we are interested in. May be
    * used to optimize search.
+   * @param {Node} [matchElement] when set, ContainsSelector will not skip
+   * ancestors of this element in its outer-element optimization, so they
+   * can serve as CSS prefix candidates for subsequent selectors.
    */
-  *evaluate(subtree, targets) {
+  *evaluate(subtree, targets, matchElement = null) {
     let selectors = this.selectors;
     function* evaluateInner(index, prefix, currentSubtree) {
       if (index >= selectors.length) {
@@ -640,7 +660,7 @@ class Pattern {
         return;
       }
       for (let [selector, element] of selectors[index].getSelectors(
-        prefix, currentSubtree, targets
+        prefix, currentSubtree, targets, matchElement
       )) {
         if (selector == null) {
           yield null;
@@ -670,7 +690,7 @@ class Pattern {
       targetFilter = null;
     }
 
-    let selectorGenerator = this.evaluate(subtree, targetFilter);
+    let selectorGenerator = this.evaluate(subtree, targetFilter, target);
     for (let selector of selectorGenerator) {
       if (selector && target.matches(selector)) {
         return true;
@@ -918,12 +938,6 @@ exports.ElemHideEmulation = class ElemHideEmulation {
 
     selectors.push(...suffix);
 
-    if (selectors.length == 1 && selectors[0] instanceof ContainsSelector) {
-      console.warn(new SyntaxError("Failed to parse Adblock Plus " +
-                                   `selector ${selector}, can't ` +
-                                   "have a lonely :-abp-contains()."));
-      return null;
-    }
     return selectors;
   }
 

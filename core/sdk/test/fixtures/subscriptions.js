@@ -76,7 +76,6 @@ export const subTestUpdatable1 = {
   url: `${TEST_ADMIN_PAGES_URL}/updatable_subscription.txt`,
   mv2_url: `${TEST_ADMIN_PAGES_URL}/mv2_updatable_subscription.txt`,
   diff_url: `${TEST_ADMIN_PAGES_URL}/updatable_subscription/diff.json`,
-  expires: "1 day",
   privileged: true
 };
 
@@ -166,6 +165,23 @@ export const subAntiCVLive = {
   homepage: "https://gitlab.com/eyeo/anti-cv/abp-filters-anti-cv",
   url: "https://easylist-downloads.adblockplus.org/v3/full/abp-filters-anti-cv.txt",
   mv2_url: "https://easylist-downloads.adblockplus.org/abp-filters-anti-cv.txt"
+};
+
+// Subscriptions listed in test/scripts/custom-subscriptions.json only
+
+export const subEasylistGermanyLive = {
+  id: "4337FB2B-A95C-44D5-B78D-11AD40F7711B",
+  type: "ads",
+  languages: [
+    "de"
+  ],
+  title: "EasyList Germany",
+  homepage: "https://easylist.to/",
+  requires: [
+    "8C13E995-8F06-4927-BEA7-6C845FB7EEBF"
+  ],
+  url: "https://easylist-downloads.adblockplus.org/v3/full/easylistgermany.txt",
+  mv2_url: "https://easylist-downloads.adblockplus.org/easylistgermany.txt"
 };
 
 // Subscriptions not listed anywhere else

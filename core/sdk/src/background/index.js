@@ -53,10 +53,13 @@ import {validate as validateSubscriptions,
         migrate as migrateSubscriptions, ensureDNRRulesetsEnabled,
         updateSubscriptionInformation, recoverMigrationErrorSubscriptions}
   from "./subscriptions.js";
+import {migrateToLanguageOnlyFilterLists}
+  from "./combined-subscriptions-migration.js";
 import {start as startSubscriptionLedger} from "./subscription-ledger.js";
+import {detectInterruptedAddDefaults} from "./add-defaults-trace.js";
 import {migrateCustomFilters, clearRulesetUpdates,
         removeSubscriptionsDynamicFilters, enableAllDisabledStaticRules,
-        recreateDNRRulesIfNecessary}
+        recreateDNRRulesIfNecessary, removeOrphanedDynamicFilters}
   from "./dnr-filters.js";
 import {MIGRATED_TO_MV2, MIGRATED_TO_MV3, Prefs} from "./prefs.js";
 import {isRunningInServiceWorker} from "./browser-features.js";
@@ -370,6 +373,7 @@ async function startEngine(addonInfo) {
   // The ledger must be seeded before the subscriptions get migrated or
   // updated, since those changes are recorded too.
   await startSubscriptionLedger();
+  await detectInterruptedAddDefaults();
 
   let {filterStorage} = filterEngine;
   let firstRun = {
@@ -393,7 +397,17 @@ async function startEngine(addonInfo) {
         "Failed to initialize subscriptions"
       );
     }
+
+    // Not awaited, so that starting up doesn't wait for a running filter
+    // list update to release the dynamic filters.
+    withKeepAlive(removeOrphanedDynamicFilters)
+      .catch(error => sentry.reportError(error));
   }
+
+  experiments.default.onChanged.addListener(
+    runLanguageOnlyFilterListsMigration);
+  // Not awaited, so that starting up doesn't wait for it
+  runLanguageOnlyFilterListsMigration();
 
   if (addonInfo && addonInfo.telemetry) {
     await activePing.start(addonInfo.telemetry);
@@ -463,6 +477,25 @@ async function startSubmodules() {
   }
 
   filterEngine.filterStorage.synchronizer.start();
+}
+
+const LANGUAGE_ONLY_MIGRATION_FLAG = "language-only-filter-lists-migration";
+let languageOnlyMigration = Promise.resolve();
+
+/**
+ * Migrates the installation to the language-only filter lists if the remote
+ * config turned that on. The runs are queued, so that only one is under way.
+ * @returns {Promise} Resolved once this run is over, also if it failed.
+ */
+function runLanguageOnlyFilterListsMigration() {
+  languageOnlyMigration = languageOnlyMigration
+    .then(() => withKeepAlive(async() => {
+      const flag =
+        await experiments.default.getFlag(LANGUAGE_ONLY_MIGRATION_FLAG);
+      await migrateToLanguageOnlyFilterLists(flag === true);
+    }))
+    .catch(e => sentry.reportError(e));
+  return languageOnlyMigration;
 }
 
 async function checkAndMigrateSubscriptions() {

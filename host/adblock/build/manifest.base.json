@@ -1,10 +1,10 @@
 {
   "author": "Beyond",
   "homepage_url": "https://github.com/stylist111/bloky",
-  "applications": {
+  "browser_specific_settings": {
     "gecko": {
       "id": "bloky@stylist111.github.io",
-      "strict_min_version": "128.0"
+      "strict_min_version": "115.0"
     }
   },
   "content_scripts": [

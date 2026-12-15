@@ -2,7 +2,7 @@
 
 set -xeu
 
-npm install --omit=dev
+npm ci --omit=dev
 cd core/sdk/test/scripts/test-extension
 npm install
 npm exec subs-init

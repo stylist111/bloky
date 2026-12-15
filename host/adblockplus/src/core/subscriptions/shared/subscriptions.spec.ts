@@ -16,11 +16,8 @@
  */
 
 import {
-  AI_SUMMARIES_FLAG,
   AI_SUMMARIES_SUBSCRIPTION_TYPE,
   compareByNewFreeType,
-  isAiSummariesRolledOut,
-  isAiSummariesVisible,
   isNewFreeType,
   newFreeTypes
 } from "./index";
@@ -95,42 +92,6 @@ describe("core/subscriptions/shared", () => {
       expect(items[0]).toBe(aiSummaries);
       // The remaining items keep their relative order
       expect(items.slice(1)).toEqual([notifications, social, custom]);
-    });
-  });
-
-  describe("isAiSummariesRolledOut", () => {
-    it("has a stable flag name", () => {
-      expect(AI_SUMMARIES_FLAG).toBe("ai-summaries-enabled");
-    });
-
-    it("returns false for users outside the experiment", () => {
-      expect(isAiSummariesRolledOut({})).toBe(false);
-      expect(isAiSummariesRolledOut({ other: true })).toBe(false);
-      expect(isAiSummariesRolledOut({ [AI_SUMMARIES_FLAG]: "true" })).toBe(
-        false
-      );
-    });
-
-    it("returns true when the flag is set", () => {
-      expect(isAiSummariesRolledOut({ [AI_SUMMARIES_FLAG]: true })).toBe(true);
-    });
-
-    it("returns false when the flags are not available", () => {
-      expect(isAiSummariesRolledOut(undefined)).toBe(false);
-    });
-  });
-
-  describe("isAiSummariesVisible", () => {
-    it("shows the option to users in the experiment", () => {
-      expect(isAiSummariesVisible(true, false)).toBe(true);
-    });
-
-    it("hides the option from users outside the experiment", () => {
-      expect(isAiSummariesVisible(false, false)).toBe(false);
-    });
-
-    it("keeps showing the option to users who turned the list on", () => {
-      expect(isAiSummariesVisible(false, true)).toBe(true);
     });
   });
 });

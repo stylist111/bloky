@@ -40,6 +40,7 @@ stages:
   - check-source
   - compliance
   - end-to-end
+  - performance
 
 ################################################################################
 # Build
@@ -224,7 +225,7 @@ comp:MV2:firefox:latest:
 comp:MV2:firefox:oldest:
   extends: .compliance
   variables:
-    BROWSER: firefox 128.0
+    BROWSER: firefox 115.0
     EXTENSION: adblock-firefox-*-mv2.xpi
 
 ################################################################################
@@ -308,3 +309,18 @@ end-to-end:MV3:chrome:beta:
     MANIFEST_VERSION: 3
     BROWSER: chrome
     BROWSER_VERSION: beta
+
+################################################################################
+# Performance tests
+################################################################################
+
+perf:MV3:chrome:
+  extends: .performance-host
+  variables:
+    EXTENSION: adblock
+
+perf:save-baseline:MV3:chrome:
+  extends: .performance-host-save-baseline
+  variables:
+    EXTENSION: adblock
+    BASELINE_FILE: host/adblock/test/performance/baseline_docker.json

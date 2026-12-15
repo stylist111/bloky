@@ -340,6 +340,15 @@
   "options_language_empty": {
     "message": "ليس لديك أي عوامل تصفية محددة حسب اللغة."
   },
+  "options_easylist_notice_title": {
+    "message": "تم إيقاف EasyList."
+  },
+  "options_easylist_notice_description": {
+    "message": "يحتاج Adblock Plus إليها لحجب الإعلانات على معظم المواقع الإلكترونية، لذا ننصحك بإبقائها مفعّلة دائمًا."
+  },
+  "options_easylist_notice_turn_on": {
+    "message": "تفعيل EasyList"
+  },
   "options_language_filter_list": {
     "message": "قوائم عوامل تصفية اللغة"
   },

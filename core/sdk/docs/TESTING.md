@@ -382,7 +382,7 @@ on the simulator using these commands:
 
 ```sh
 # 1. Install dependencies (if not already done)
-npm install
+npm ci
 
 # 2. Build the Safari extension with webpack
 npx webpack -c ./core/sdk/scripts/safari/webpack.config.js --entry ./core/sdk/test/extension-safari/index.js
@@ -442,48 +442,25 @@ After cleanup, run the full build process again starting from the webpack step.
 
 ## Performance tests
 
-The performance of the engine is measured using
+There are two performance tests, run one after the other. Both check an
+extension against a baseline:
+
+- The lighthouse tests load live websites and check their
 [lightnouse metrics](https://developer.chrome.com/docs/lighthouse/performance/performance-scoring#metrics).
+- The metrics tests load pages served locally, without lighthouse, and check
+what they cost the extension's service worker.
+
+The metrics tests also run when the lighthouse tests have failed.
 
 To run the performance tests:
 
 ```shell
-npm run -w @eyeo/webext-ad-filtering-solution test:performance -- {2|3} {chromium|chrome|edge} [--forceHeadful] [--slow] [--saveBaseline]
+npm run -w @eyeo/test-utils test:performance -- {chromium|chrome|edge} [--pages={all|live|local}] [--forceHeadful] [--extension=slow-performance] [--saveBaseline]
 ```
 
-The `slow` option (MV3 only) uses a slow performance extension, which contains
-modified content scripts code that has a negative impact on the EWE performance.
-Lighthouse tests are expected to fail when that option is used.
-
-The `saveBaseline` option runs lighthouse several times per URL and saves the
-baseline file, which is the file used by the performance checks to decide if a
-certain metric is higher than the expected performance.
-
-Notes:
-
-- Firefox is not supported by the performance tests.
-- Performance checks are skipped when the `saveBaseline` option is used.
-
-### Lighthouse checks math
-
-To decide whether a metric value is within the expected performance or not,
-the actual value obtained with lighthouse is checked against a baseline file,
-which contains median and maximum values per metric per URL.
-
-Here's how the maximum allowed value is obtained, depending on the type of
-metric:
-
-- Factor metrics: `maximum_allowed_value = baseline_median * factor`. Each URL
-has its own hardcoded factor, depending on the nature of the URL.
-- Scaling metrics: `maximum_allowed_value = scaling(baseline_median)`. Those
-metrics tend to need a higher allowance, therefore a scaling function with
-[exponential decay](https://en.wikipedia.org/wiki/Exponential_decay) is used.
-- Health metrics: `maximum_allowed_value = baseline_max * factor`. Used to
-decide if the lightouse results are relevant. When they are not, metrics checks
-on that URL will be skipped.
-
-URL factors and scaling constants have been adjusted by running the tests
-multiple times.
+The tests are part of the shared test utils, which can also run them against
+the host extensions. All parameters and options, and the metrics tests, are
+explained in [Performance tests](../../../tools/test/README.md#performance-tests).
 
 ## Docker local runs
 
@@ -528,14 +505,7 @@ Optional environment variables for the script:
 #### Performance
 
 ```shell
-docker run --shm-size=2g -it -e NODE_OPTIONS="--max-old-space-size=4096" --entrypoint npm functional run -w @eyeo/webext-ad-filtering-solution test:performance -- {2|3} {chromium|chrome|edge} [--slow] [--saveBaseline]
-```
-
-In order to access the screenshots for failing tests run the following command,
-which copies the screenshots to the `<destination>` folder:
-
-```shell
-docker cp $(docker ps -aqf ancestor=functional | head -n 1):/extensions/core/sdk/test/screenshots <destination>
+docker run --shm-size=2g -it --entrypoint npm functional run -w @eyeo/test-utils test:performance -- {chromium|chrome|edge} [--pages={all|live|local}] [--extension=slow-performance] [--saveBaseline]
 ```
 
 When the `saveBaseline` option is used, please use the following command to
@@ -547,7 +517,8 @@ docker cp $(docker ps -aqf ancestor=functional | head -n 1):/extensions/core/sdk
 ```
 
 On the CI, setting the `SAVE_BASELINE` pipeline variable to `true` will trigger
-the `perf:save-baseline:v3:chrome` job.
+the `perf:save-baseline:v3:chrome` job, and the `perf:save-baseline:MV3:chrome`
+jobs of the host pipelines.
 
 #### ARM architecture (M1/M2 Apple Silicon)
 

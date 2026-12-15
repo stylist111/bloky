@@ -42,6 +42,7 @@ describe("Subscription ledger", function() {
     // eslint-disable-next-line no-undef
     classes = global.subscriptionClasses;
     env.setFilterStorageSubscriptions([]);
+    env.setRecommendations([]);
   });
 
   describe("record()", function() {
@@ -73,6 +74,85 @@ describe("Subscription ledger", function() {
                           ledger.REASONS.USER_ACTION);
 
       expect(await ledger.getEntries()).toEqual({});
+    });
+  });
+
+  describe("getEntries()", function() {
+    const LEDGER_KEY = "ewe:subscriptionLedger";
+    const RULESET_ID = "ruleset-id";
+
+    beforeEach(async function() {
+      env.setRecommendations([{id: RULESET_ID, url: OLD_URL}]);
+      env.browser.runtime.manifest.declarative_net_request.rule_resources =
+        [{id: RULESET_ID}];
+      env.browser.declarativeNetRequest.getEnabledRulesets =
+        () => Promise.resolve([RULESET_ID]);
+      await ledger.record(regularSubscription(OLD_URL), ledger.STATES.ENABLED,
+                          ledger.REASONS.DEFAULT);
+      await ledger.record(regularSubscription(NEW_URL), ledger.STATES.ENABLED,
+                          ledger.REASONS.USER_ACTION);
+    });
+
+    it("says whether the browser has enabled the ruleset of a bundled subscription", async function() {
+      expect(await ledger.getEntries()).toEqual({
+        [OLD_URL]: {...entry("enabled", "default"), rulesetEnabled: true},
+        [NEW_URL]: entry("enabled", "user_action")
+      });
+
+      env.browser.declarativeNetRequest.getEnabledRulesets =
+        () => Promise.resolve([]);
+
+      expect(await ledger.getEntries()).toEqual({
+        [OLD_URL]: {...entry("enabled", "default"), rulesetEnabled: false},
+        [NEW_URL]: entry("enabled", "user_action")
+      });
+    });
+
+    it("leaves the ruleset state out on Manifest V2", async function() {
+      delete env.browser.declarativeNetRequest;
+
+      expect(await ledger.getEntries()).toEqual({
+        [OLD_URL]: entry("enabled", "default"),
+        [NEW_URL]: entry("enabled", "user_action")
+      });
+    });
+
+    it("leaves the ruleset state out if the enabled rulesets can't be read", async function() {
+      env.browser.declarativeNetRequest.getEnabledRulesets =
+        () => Promise.reject(new Error("DNR error"));
+
+      expect(await ledger.getEntries()).toEqual({
+        [OLD_URL]: entry("enabled", "default"),
+        [NEW_URL]: entry("enabled", "user_action")
+      });
+    });
+
+    it("doesn't map an MV2 URL to the ruleset of its MV3 counterpart", async function() {
+      env.setRecommendations([{id: RULESET_ID, url: NEW_URL, mv2URL: OLD_URL}]);
+
+      expect(await ledger.getEntries()).toEqual({
+        [OLD_URL]: entry("enabled", "default"),
+        [NEW_URL]: {...entry("enabled", "user_action"), rulesetEnabled: true}
+      });
+    });
+
+    it("leaves the ruleset state out if the ruleset isn't bundled", async function() {
+      env.browser.runtime.manifest.declarative_net_request.rule_resources = [];
+
+      expect(await ledger.getEntries()).toEqual({
+        [OLD_URL]: entry("enabled", "default"),
+        [NEW_URL]: entry("enabled", "user_action")
+      });
+    });
+
+    it("doesn't write the ruleset state into the ledger", async function() {
+      await ledger.getEntries();
+
+      let stored = await env.browser.storage.local.get(LEDGER_KEY);
+      expect(stored[LEDGER_KEY]).toEqual({
+        [OLD_URL]: entry("enabled", "default"),
+        [NEW_URL]: entry("enabled", "user_action")
+      });
     });
   });
 

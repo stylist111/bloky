@@ -317,6 +317,15 @@
   "options_language_empty": {
     "message": "言語特定のフィルターが設定されていません。"
   },
+  "options_easylist_notice_title": {
+    "message": "EasyList がオフになっています。"
+  },
+  "options_easylist_notice_description": {
+    "message": "Adblock Plus がほとんどのウェブサイトの広告をブロックするには EasyList が必要です。常にオンにしておくことをおすすめします。"
+  },
+  "options_easylist_notice_turn_on": {
+    "message": "EasyList をオンにする"
+  },
   "options_language_filter_list": {
     "message": "言語フィルターリスト"
   },

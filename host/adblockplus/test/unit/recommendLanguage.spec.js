@@ -608,6 +608,12 @@ describe("Test language filter list recommendation", () => {
           type: "ads",
           url: "http://example.com/ru.txt"
         };
+
+        yield {
+          languages: ["uk"],
+          type: "ads",
+          url: "http://example.com/uk.txt"
+        };
       };
 
       let notified = false;
@@ -622,10 +628,281 @@ describe("Test language filter list recommendation", () => {
         recommendations
       );
 
+      // All but the one for the visited language
       env.override(
         env.modules[moduleEWE].subscriptions,
         "getSubscriptions",
-        recommendations
+        async () =>
+          [...recommendations()].filter(
+            ({ languages }) => !languages.includes(defaultLocale)
+          )
+      );
+
+      env.override(
+        env.globals.browser.webNavigation.onCompleted,
+        "addListener",
+        async (listener) => {
+          try {
+            await listener({ frameId: 0, tabId: 1, url: defaultUrl });
+            await listener({ frameId: 0, tabId: 2, url: defaultUrl });
+            await listener({ frameId: 0, tabId: 3, url: defaultUrl });
+            nok(notified, "Notification shown");
+
+            resolve();
+          } catch (ex) {
+            reject(ex);
+          }
+        }
+      );
+
+      const recommendLanguage = env.requireModule(
+        "../../lib/recommendLanguage"
+      );
+      recommendLanguage.start();
+    });
+  });
+
+  it("Should not show notification for hidden recommendation", () => {
+    return new Promise((resolve, reject) => {
+      let notified = false;
+
+      env.override(env.modules[moduleEWE].notifications, "showNext", () => {
+        notified = true;
+      });
+
+      env.override(
+        env.modules[moduleEWE].subscriptions,
+        "getRecommendations",
+        () => [
+          {
+            hidden: true,
+            languages: [defaultLocale],
+            type: "ads",
+            url: "http://example.com/pl.txt"
+          }
+        ]
+      );
+
+      env.override(
+        env.globals.browser.webNavigation.onCompleted,
+        "addListener",
+        async (listener) => {
+          try {
+            await listener({ frameId: 0, tabId: 1, url: defaultUrl });
+            await listener({ frameId: 0, tabId: 2, url: defaultUrl });
+            await listener({ frameId: 0, tabId: 3, url: defaultUrl });
+            nok(notified, "Notification shown");
+
+            resolve();
+          } catch (ex) {
+            reject(ex);
+          }
+        }
+      );
+
+      const recommendLanguage = env.requireModule(
+        "../../lib/recommendLanguage"
+      );
+      recommendLanguage.start();
+    });
+  });
+
+  it("Should check the recommendation that isn't hidden", () => {
+    return new Promise((resolve, reject) => {
+      const checkedUrls = [];
+
+      env.override(
+        env.modules[moduleEWE].subscriptions,
+        "getRecommendations",
+        () => [
+          {
+            hidden: false,
+            languages: [defaultLocale],
+            type: "ads",
+            url: "http://example.com/pl.txt"
+          },
+          {
+            hidden: true,
+            languages: [defaultLocale],
+            type: "ads",
+            url: "http://example.com/pl+easylist.txt"
+          }
+        ]
+      );
+
+      env.override(env.modules[moduleEWE].subscriptions, "has", (url) => {
+        checkedUrls.push(url);
+        return false;
+      });
+
+      env.override(
+        env.globals.browser.webNavigation.onCompleted,
+        "addListener",
+        async (listener) => {
+          try {
+            await listener({ frameId: 0, tabId: 1, url: defaultUrl });
+            await listener({ frameId: 0, tabId: 2, url: defaultUrl });
+            await listener({ frameId: 0, tabId: 3, url: defaultUrl });
+            deepEqual(
+              checkedUrls,
+              ["http://example.com/pl.txt"],
+              "Checked the recommendation that isn't hidden"
+            );
+
+            resolve();
+          } catch (ex) {
+            reject(ex);
+          }
+        }
+      );
+
+      const recommendLanguage = env.requireModule(
+        "../../lib/recommendLanguage"
+      );
+      recommendLanguage.start();
+    });
+  });
+
+  it("Should use the recommendations at the time of the visit", () => {
+    return new Promise((resolve, reject) => {
+      let notified = false;
+      let recommendations = [];
+
+      env.override(env.modules[moduleEWE].notifications, "showNext", () => {
+        notified = true;
+      });
+
+      env.override(
+        env.modules[moduleEWE].subscriptions,
+        "getRecommendations",
+        () => recommendations
+      );
+
+      env.override(
+        env.globals.browser.webNavigation.onCompleted,
+        "addListener",
+        async (listener) => {
+          try {
+            recommendations = [
+              {
+                hidden: false,
+                languages: [defaultLocale],
+                type: "ads",
+                url: "http://example.com/pl.txt"
+              }
+            ];
+            await listener({ frameId: 0, tabId: 1, url: defaultUrl });
+            await listener({ frameId: 0, tabId: 2, url: defaultUrl });
+            await listener({ frameId: 0, tabId: 3, url: defaultUrl });
+            ok(notified, "Notification shown");
+
+            resolve();
+          } catch (ex) {
+            reject(ex);
+          }
+        }
+      );
+
+      const recommendLanguage = env.requireModule(
+        "../../lib/recommendLanguage"
+      );
+      recommendLanguage.start();
+    });
+  });
+
+  it("Should not count filter lists that other installed ones require", () => {
+    return new Promise((resolve, reject) => {
+      const easylist = {
+        id: "easylist",
+        languages: ["en"],
+        type: "ads",
+        url: "http://example.com/en.txt"
+      };
+      const languageList = (locale) => ({
+        id: locale,
+        languages: [locale],
+        requires: [easylist.id],
+        type: "ads",
+        url: `http://example.com/${locale}.txt`
+      });
+      const installed = [easylist, languageList("de"), languageList("ru")];
+
+      let notified = false;
+
+      env.override(env.modules[moduleEWE].notifications, "showNext", () => {
+        notified = true;
+      });
+
+      env.override(
+        env.modules[moduleEWE].subscriptions,
+        "getRecommendations",
+        () => [...installed, languageList(defaultLocale)]
+      );
+
+      env.override(
+        env.modules[moduleEWE].subscriptions,
+        "getSubscriptions",
+        async () => installed
+      );
+
+      env.override(
+        env.globals.browser.webNavigation.onCompleted,
+        "addListener",
+        async (listener) => {
+          try {
+            await listener({ frameId: 0, tabId: 1, url: defaultUrl });
+            await listener({ frameId: 0, tabId: 2, url: defaultUrl });
+            await listener({ frameId: 0, tabId: 3, url: defaultUrl });
+            // EasyList counts as part of the two language filter lists
+            ok(notified, "Notification shown");
+
+            resolve();
+          } catch (ex) {
+            reject(ex);
+          }
+        }
+      );
+
+      const recommendLanguage = env.requireModule(
+        "../../lib/recommendLanguage"
+      );
+      recommendLanguage.start();
+    });
+  });
+
+  it("Should not show notification if a hidden filter list for the language is installed", () => {
+    return new Promise((resolve, reject) => {
+      const hiddenList = {
+        hidden: true,
+        languages: [defaultLocale],
+        type: "ads",
+        url: "http://example.com/pl.txt"
+      };
+
+      let notified = false;
+
+      env.override(env.modules[moduleEWE].notifications, "showNext", () => {
+        notified = true;
+      });
+
+      env.override(
+        env.modules[moduleEWE].subscriptions,
+        "getRecommendations",
+        () => [
+          {
+            hidden: false,
+            languages: [defaultLocale],
+            type: "ads",
+            url: "http://example.com/pl+easylist.txt"
+          },
+          hiddenList
+        ]
+      );
+
+      env.override(
+        env.modules[moduleEWE].subscriptions,
+        "getSubscriptions",
+        async () => [hiddenList]
       );
 
       env.override(

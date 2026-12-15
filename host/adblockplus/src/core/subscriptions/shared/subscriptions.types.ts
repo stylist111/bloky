@@ -19,12 +19,3 @@
  * Recommendation type of the free "Hide AI search summaries" filter list
  */
 export const AI_SUMMARIES_SUBSCRIPTION_TYPE = "ai-summaries";
-
-/**
- * Experiment flag that controls the staged rollout of the "Hide AI search
- * summaries" option (see the "ai-summaries-rollout" experiment in
- * experiments.json in the ab-testing-config repository). Users with the flag
- * see a toggle in the popup and the option in the options page. Users without
- * it see nothing, unless they already turned the list on.
- */
-export const AI_SUMMARIES_FLAG = "ai-summaries-enabled";

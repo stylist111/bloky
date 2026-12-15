@@ -70,6 +70,60 @@ const typeAds = [
   "9BD3EA2F-889D-4CC3-B680-CF484F2BD1B9",
 ];
 
+// The language parts of the "+EasyList" lists above, without EasyList
+const typeAdsLanguageOnly = [
+  // Liste AR (ar)
+  "3D60E303-1141-4775-B800-834177922876",
+  // IndianList (as, bn, gu, hi, kn, ml, mr, ne, or, pa, si, te)
+  "9FAA2906-CD5C-4520-BDC4-4E098B7EA228",
+  // Bulgarian list (bg)
+  "1638B159-F64A-4307-84E7-16AB08ED409E",
+  // Global Filters (bs, el, hr, sl, sr, th)
+  "02F537E7-0B47-4DBA-BFFA-AE4182E4C31C",
+  // EasyList Czech and Slovak (cs, sk)
+  "2D8C4D88-34A0-4259-9098-30D28BA674BC",
+  // Dandelion Sprout's Nordic Filters (da, fi, fo, is, kl, nb, nn, no, sv)
+  "6D489E8D-E61C-444C-BBC5-44741773ADC2",
+  // EasyList Germany (de)
+  "4337FB2B-A95C-44D5-B78D-11AD40F7711B",
+  // EasyList Spanish (es)
+  "C8C1AA76-15B4-4CA3-8A9C-AD38D6AFCAEC",
+  // Liste FR (fr)
+  "8D421590-1A68-4B68-BE50-04E17C09460E",
+  // EasyList Hebrew (he)
+  "AE0D9320-665E-407D-B692-1A85AE481F34",
+  // Hufilter Basic (hu)
+  "EFA20F90-0490-46A4-B105-BD173F7950AA",
+  // ABPindo (id, ms)
+  "A4A32212-E6BD-45F6-AD0F-E0FD18E8537B",
+  // EasyList Italy (it)
+  "2F0A4F0D-DF16-40D0-B0E0-5EB6791EC119",
+  // Japanese Filters (ja)
+  "7FCD16F0-6505-4A59-90CD-B49849481B0B",
+  // KoreanList (ko)
+  "BCE2062F-0D99-4861-A1F7-E3DFEA6DAB69",
+  // EasyList Lithuania (lt)
+  "E89B3C08-2DED-40EA-8EE1-339B90D7B451",
+  // Latvian List (lv)
+  "51893C6C-F39E-43C5-A2EF-9545E388A2CE",
+  // EasyList Dutch (nl)
+  "CB94E27D-6CD1-4DB9-83D9-6B7F1A3555F6",
+  // EasyList Polish (pl)
+  "9F743FCD-801B-41D0-830F-5A4EA995216E",
+  // EasyList Portuguese (pt)
+  "A41441EE-BF7C-4A48-9A43-42CCEA2B2A1D",
+  // ROList (ro)
+  "99166908-5FDA-4F9E-8C4C-70BB4DEEFC08",
+  // RU, UA, UZ, KZ (ru, uk)
+  "879ECB9D-8935-4506-939E-5BBB7DD09402",
+  // Turkish Filters (tr)
+  "C5238877-8B59-4CC5-AE7F-F8714A5452D1",
+  // ABPVN List (vi)
+  "03648752-31EE-4FD0-85C1-20B07C5551C3",
+  // EasyList China (zh)
+  "1D7F590C-B752-4BA0-9473-6A26DE1326B1",
+];
+
 const typeAllowing = [
   // full
   "0798B6A2-94A4-4ADF-89ED-BEC112FC4C7F",
@@ -79,6 +133,7 @@ const typeAllowing = [
 
 export const recommended = [
   ...typeAds,
+  ...typeAdsLanguageOnly,
   ...typeAllowing,
   // ai-summaries
   "19EE0193-A63B-48AF-B216-5671DF4FCD2D",

@@ -17,7 +17,7 @@
 
 export default {
   basename: "bloky",
-  version: "1.1.0",
+  version: "1.2.0",
   webpack: {
     bundles: [
       {
@@ -153,6 +153,10 @@ export default {
       {
         dest: "skin/",
         src: ["adblockplusui/skin/devtools-panel.css"],
+      },
+      {
+        dest: "data/",
+        src: ["adblock-betafish/data/locales.json"],
       },
       {
         dest: "",

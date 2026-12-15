@@ -28,10 +28,7 @@ import {
   ANNOYANCE_SUBSCRIPTION_TYPE,
   COOKIES_PREMIUM_SUBSCRIPTION_TYPE
 } from "../../../src/premium-subscriptions/shared/index.ts";
-import {
-  AI_SUMMARIES_SUBSCRIPTION_TYPE,
-  isAiSummariesRolledOut
-} from "../../../src/core/subscriptions/shared/index.ts";
+import { AI_SUMMARIES_SUBSCRIPTION_TYPE } from "../../../src/core/subscriptions/shared/index.ts";
 
 import "../../../src/popup/ui/popup.css";
 import "../../io-circle-toggle.mjs";
@@ -384,7 +381,7 @@ async function enableSubscription(url) {
 /**
  * Initializes the toggle for the free "Hide AI search summaries"
  * filter list. The toggle is only shown if the filter list is available
- * as a recommended subscription and the option is rolled out to the user.
+ * as a recommended subscription.
  */
 async function setupAiSummariesToggle() {
   // The toggle is not shown, and so not reported as shown, on pages the
@@ -394,12 +391,8 @@ async function setupAiSummariesToggle() {
   const container = $("#page-free-controls");
   const toggle = $("#ai-summaries-toggle");
 
-  const [recommendation, flags] = await Promise.all([
-    getAiSummariesRecommendation(),
-    ewe.experiments.getFlags()
-  ]);
+  const recommendation = await getAiSummariesRecommendation();
   if (!recommendation) return;
-  if (!isAiSummariesRolledOut(flags)) return;
 
   const { url } = recommendation;
   // Like allowlisting, a change made from the popup only takes effect once

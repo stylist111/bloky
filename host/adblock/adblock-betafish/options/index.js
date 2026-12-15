@@ -166,7 +166,7 @@ function displayTranslationCredit() {
   });
 }
 
-function startSubscriptionSelection(title, url) {
+async function startSubscriptionSelection(title, url) {
   const list = document.getElementById("language_select");
   const noFilterListUtil = typeof FilterListUtil === "undefined" || FilterListUtil === null;
   const customFilterUtilUndefined = typeof CustomFilterListUploadUtil === "undefined";
@@ -187,6 +187,10 @@ function startSubscriptionSelection(title, url) {
   const translatedMsg = translate("subscribeconfirm", title);
   // eslint-disable-next-line no-alert
   if (window.confirm(translatedMsg)) {
+    if (await CustomFilterListUploadUtil.addCombinedFilterList(url)) {
+      return;
+    }
+
     const existingFilterList = FilterListUtil.checkUrlForExistingFilterList(url);
 
     if (existingFilterList) {

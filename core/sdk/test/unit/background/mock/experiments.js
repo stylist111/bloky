@@ -15,15 +15,17 @@
  * along with EWE.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Minimal mock of the experiments namespace for unit tests that only
-// need to exercise `getFlag("lightning-snippets-enabled")`. Controlled
-// via `global.__lightningSnippetsFlag`, which tests set before invoking
-// the module under test.
+// Minimal mock of the experiments namespace for unit tests. Flags are
+// controlled via globals, which tests set before invoking the module under
+// test.
 
 export default {
   async getFlag(flagId) {
     if (flagId === "lightning-snippets-enabled") {
       return global.__lightningSnippetsFlag ?? null;
+    }
+    if (flagId === "active-device-count") {
+      return global.__activeDeviceCountFlag ?? null;
     }
     return null;
   }

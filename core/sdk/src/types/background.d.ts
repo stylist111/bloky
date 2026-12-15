@@ -344,10 +344,6 @@ export interface Recommendation {
    */
   requires: string[];
   /**
-   * A list of subscriptions that this one also contains.
-   */
-  includes: string[];
-  /**
    * The kind of content targeted by this recommended subscription.
    */
   type: string;
@@ -360,6 +356,12 @@ export interface Recommendation {
    * (Manifest V3 only).
    */
   mv2URL?: string;
+  /**
+   * True if the subscription shouldn't be offered to users, because it
+   * belongs to the other way of picking language lists than the one this
+   * installation uses.
+   */
+  hidden: boolean;
 }
 
 /**
@@ -406,6 +408,13 @@ export interface SubscriptionLedgerEntry {
    * Epoch time in milliseconds when the change was recorded.
    */
   ts: number;
+  /**
+   * Whether the browser reports the subscription's static ruleset as enabled.
+   * Only on Manifest V3, and only for subscriptions bundled with the
+   * extension. Worked out from the browser when the ledger is read, not
+   * recorded in it.
+   */
+  rulesetEnabled?: boolean;
 }
 
 /**
@@ -446,6 +455,15 @@ export interface Subscription {
    * Indicates whether this subscription will be applied.
    */
   enabled: boolean;
+  /**
+   * Whether the browser reports the subscription's static ruleset as enabled.
+   * Only on Manifest V3, only for subscriptions bundled with the extension,
+   * and only on the subscriptions returned by `getSubscriptions()`. An
+   * enabled subscription with `rulesetEnabled: false` has none of its static
+   * network-blocking rules applied, e.g. because its ruleset didn't fit the
+   * static rule limit shared by all extensions.
+   */
+  rulesetEnabled?: boolean;
   /**
    * Epoch time when the subscription must be downloaded (downloadble
    * subscriptions only).
@@ -538,6 +556,13 @@ export interface Facts {
    */
   blockedCount?: number;
   /**
+   * The average number of blocked requests per day since install, counting
+   * UTC days and the install day as the first day, rounded down. Derived by
+   * the SDK from `blockedCount` and `installDate`. Undefined if either is
+   * unknown.
+   */
+  blockedPerDay?: number;
+  /**
    * The browser name.
    */
   browserName?: string;
@@ -582,6 +607,12 @@ export interface Facts {
    */
   customFiltersCount?: number;
   /**
+   * The number of active allowlisting filters the user added themselves
+   * (through the popup, one-click allowlisting or the options page),
+   * excluding filters added by filter experiments.
+   */
+  customAllowlistingFiltersCount?: number;
+  /**
    * The number of active dynamic declarative net request rules (MV3 only).
    */
   dynamicRuleCount?: number;
@@ -608,6 +639,47 @@ export interface Facts {
    * Whether an ABP or AB co-install has been detected.
    */
   partnerExtensionCoinstalled?: boolean;
+  /**
+   * The number of UTC days in the last 28 days, including today, on which
+   * something was blocked. Undefined until 28 days have been tracked.
+   */
+  activeDaysLast28?: number;
+  /**
+   * How many new tabs opened by IPM campaigns the user has seen, as the start
+   * of the range the count falls into: 0, 1, 2 (2-4) or 5 (5 or more).
+   */
+  newTabsSeen?: number;
+  /**
+   * How many on-page dialogs the user has seen, counting every display and
+   * excluding the reverse trial dialogs, as the start of the range the count
+   * falls into: 0, 1, 2 (2-7) or 8 (8 or more).
+   */
+  onPageDialogsSeen?: number;
+  /**
+   * How many reverse trial reveal dialogs the user has seen, as the start of
+   * the range the count falls into: 0, 1, 2 (2-3) or 4 (4 or more).
+   */
+  reverseTrialRevealDialogsSeen?: number;
+  /**
+   * How many reverse trial end dialogs the user has seen, as the start of the
+   * range the count falls into: 0, 1, 2 (2-3) or 4 (4 or more).
+   */
+  reverseTrialEndDialogsSeen?: number;
+  /**
+   * The timestamp when the user last saw a new tab opened by an IPM campaign
+   * in milliseconds. Undefined until one was seen.
+   */
+  lastNewTabSeenDate?: number;
+  /**
+   * The timestamp when the user last saw an on-page dialog, excluding the
+   * reverse trial dialogs, in milliseconds. Undefined until one was seen.
+   */
+  lastOnPageDialogSeenDate?: number;
+  /**
+   * The timestamp when the user last saw a reverse trial dialog, reveal or
+   * end, in milliseconds. Undefined until one was seen.
+   */
+  lastReverseTrialDialogSeenDate?: number;
 }
 
 /**
@@ -1119,6 +1191,19 @@ declare module "@eyeo/webext-ad-filtering-solution" {
      * re-downloading the remote config.
      */
     const updateFacts: () => Promise<void>;
+
+    /**
+     * Records that the user has been shown a new tab or an on-page dialog,
+     * and re-evaluates cohorts with the updated facts.
+     * @param type - What was shown
+     */
+    const recordSeen: (
+      type:
+        | "newTab"
+        | "onPageDialog"
+        | "reverseTrialRevealDialog"
+        | "reverseTrialEndDialog"
+    ) => Promise<void>;
   }
 
   namespace cohorts {
@@ -1264,7 +1349,10 @@ declare module "@eyeo/webext-ad-filtering-solution" {
     const ACCEPTABLE_ADS_PRIVACY_URL: string;
     /**
      * Creates a new subscription from a given URL. The subscription also gets
-     * synchronised if it had not been previously downloaded.
+     * synchronised if it had not been previously downloaded. Once the
+     * installation uses language-only lists, the missing ones among the lists
+     * that `getIncludedSubscriptionURLs()` returns for a combined list are
+     * added instead of it.
      *
      * @param url - The URL of the subscription to be added.
      * @param properties - Properties to set on the new subscription.
@@ -1308,6 +1396,20 @@ declare module "@eyeo/webext-ad-filtering-solution" {
      * Returns an array of all recommended subscriptions.
      */
     const getRecommendations: () => Recommendation[];
+    /**
+     * Returns the URLs of the lists that a combined list such as
+     * "EasyList Germany+EasyList" includes, which `add()` adds in its place if
+     * they're missing, once `addDefaults()`, or the migration away from the
+     * lists that combine others, has picked EasyList plus language-only lists
+     * for the installation. This keeps working once the combined lists are no
+     * longer bundled, for admin policies. Call it once `start()` has
+     * resolved.
+     *
+     * @param url - The URL of the list, on either manifest version.
+     * @returns The URLs, for the manifest version in use. Empty if `add()`
+     *   adds the list itself.
+     */
+    const getIncludedSubscriptionURLs: (url: string) => string[];
     /**
      * Returns an array of all recommended subscriptions.
      */

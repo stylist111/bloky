@@ -37,6 +37,7 @@ import {
   type CommandActor,
   CommandName,
   CommandVersion,
+  holdoutFlag,
 } from "./command-library.types";
 import * as commandStorage from "./command-storage";
 
@@ -91,7 +92,7 @@ describe("command-library", () => {
         Promise.resolve([assignedCohort]),
       );
       vi.spyOn(ewe.experiments, "getFlag").mockReturnValue(
-        Promise.resolve(true),
+        Promise.resolve(null),
       );
 
       commandStorage.replaceAll({
@@ -174,6 +175,53 @@ describe("command-library", () => {
       ];
       await executeIPMCommands(commands);
       expect(createTabActor.handleCommand).not.toHaveBeenCalled();
+    });
+
+    describe("IPM holdout", () => {
+      function setHoldoutFlag(value: boolean | string): void {
+        vi.spyOn(ewe.experiments, "getFlag").mockImplementation(
+          async (flagId: string) => (flagId === holdoutFlag ? value : null),
+        );
+      }
+
+      it("does not execute commands for installs in the holdout", async () => {
+        setHoldoutFlag(true);
+        await executeIPMCommands([{ ...commandBase }]);
+        expect(createTabActor.handleCommand).not.toHaveBeenCalled();
+      });
+
+      it("still logs received commands for installs in the holdout", async () => {
+        setHoldoutFlag(true);
+        const behaviorSpy = vi.spyOn(
+          ewe.telemetry.ServerLogger.prototype,
+          "behavior",
+        );
+
+        await executeIPMCommands([{ ...commandBase }], true);
+
+        expect(behaviorSpy).toHaveBeenCalledWith(
+          "command_received",
+          commandBase.ipm_id,
+          commandBase.ipm_id,
+        );
+        expect(createTabActor.handleCommand).not.toHaveBeenCalled();
+      });
+
+      it("executes exempt commands for installs in the holdout", async () => {
+        setHoldoutFlag(true);
+        await executeIPMCommands([{ ...commandBase, holdout_exempt: true }]);
+        expect(createTabActor.handleCommand).toHaveBeenCalledWith(
+          commandBase.ipm_id,
+        );
+      });
+
+      it("executes commands when the holdout flag is not true", async () => {
+        setHoldoutFlag("true");
+        await executeIPMCommands([{ ...commandBase }]);
+        expect(createTabActor.handleCommand).toHaveBeenCalledWith(
+          commandBase.ipm_id,
+        );
+      });
     });
   });
 

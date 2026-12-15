@@ -427,4 +427,181 @@ describe("Cohort Data Validation", function () {
       [],
     );
   });
+
+  it("validates customAllowlistingFiltersCount with valid operators", async function () {
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: [
+        {
+          name: "allowlisting filters cohort",
+          conditions: {
+            all: [
+              {
+                fact: "customAllowlistingFiltersCount",
+                operator: "greaterThanInclusive",
+                value: 2,
+              },
+              {
+                fact: "customAllowlistingFiltersCount",
+                operator: "lessThanInclusive",
+                value: 3,
+              },
+            ],
+          },
+          event: { type: "allowlistingFiltersCohort" },
+        },
+      ],
+    };
+    const result = validateRemoteConfig(data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it("validates blockedPerDay with valid operators", async function () {
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: [
+        {
+          name: "Blocks per day: 1-9",
+          conditions: {
+            all: [
+              {
+                fact: "blockedPerDay",
+                operator: "greaterThanInclusive",
+                value: 1,
+              },
+              {
+                fact: "blockedPerDay",
+                operator: "lessThan",
+                value: 10,
+              },
+            ],
+          },
+          event: { type: "blocks_per_day_1_9" },
+        },
+      ],
+    };
+    expect(validateRemoteConfig(data)).toEqual({ errors: [], warnings: [] });
+  });
+
+  it("reports a date operator for blockedPerDay as a warning", async function () {
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: [
+        {
+          name: "Blocks per day: invalid",
+          conditions: {
+            all: [
+              {
+                fact: "blockedPerDay",
+                operator: "withinLast",
+                value: 86400000,
+              },
+            ],
+          },
+          event: { type: "blocks_per_day_invalid" },
+        },
+      ],
+    };
+    const result = validateRemoteConfig(data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual([
+      "`invalid operator withinLast for fact: blockedPerDay`",
+    ]);
+  });
+
+  it("validates activeDaysLast28 with numeric operators", async function () {
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: [
+        {
+          name: "occasional use cohort",
+          conditions: {
+            all: [
+              {
+                fact: "activeDaysLast28",
+                operator: "greaterThanInclusive",
+                value: 8,
+              },
+              {
+                fact: "activeDaysLast28",
+                operator: "lessThanInclusive",
+                value: 20,
+              },
+              {
+                fact: "activeDaysLast28",
+                operator: "withinLast",
+                value: 1,
+              },
+            ],
+          },
+          event: { type: "occasional_use" },
+        },
+      ],
+    };
+    const result = validateRemoteConfig(data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual([
+      "`invalid operator withinLast for fact: activeDaysLast28`",
+    ]);
+  });
+
+  it("validates the seen count facts with numeric operators", async function () {
+    const countFacts = [
+      "newTabsSeen",
+      "onPageDialogsSeen",
+      "reverseTrialRevealDialogsSeen",
+      "reverseTrialEndDialogsSeen",
+    ];
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: countFacts.map((fact) => ({
+        name: `${fact} cohort`,
+        conditions: {
+          all: [
+            { fact, operator: "equal", value: 2 },
+            { fact, operator: "withinLast", value: 1 },
+          ],
+        },
+        event: { type: `${fact}_2_3` },
+      })),
+    };
+    const result = validateRemoteConfig(data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual(
+      countFacts.map(
+        (fact) => `\`invalid operator withinLast for fact: ${fact}\``,
+      ),
+    );
+  });
+
+  it("validates the last seen date facts with relative time operators", async function () {
+    const dateFacts = [
+      "lastNewTabSeenDate",
+      "lastOnPageDialogSeenDate",
+      "lastReverseTrialDialogSeenDate",
+    ];
+    const data = {
+      schemaId: SCHEMA_ID,
+      experiments: complexExperiment,
+      cohorts: dateFacts.map((fact) => ({
+        name: `${fact} cohort`,
+        conditions: {
+          all: [
+            { fact, operator: "olderThan", value: 86400000 },
+            { fact, operator: "withinLast", value: 259200000 },
+          ],
+        },
+        event: { type: `${fact}_1_3d` },
+      })),
+    };
+    const result = validateRemoteConfig(data);
+    expect(result.errors).toEqual([]);
+    expect(result.warnings).toEqual([]);
+  });
 });

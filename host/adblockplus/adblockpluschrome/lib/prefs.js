@@ -458,6 +458,38 @@ defaults.lastBlockthroughTagDate = 0;
 defaults.lastBaitBlockedDate = 0;
 
 /**
+ * URL of the Acceptable Ads subscription that was removed by the Acceptable
+ * Ads experiment, so that it can be added back when the experiment ends
+ *
+ * @type {string}
+ */
+defaults.aa_experiment_removed_url = "";
+
+/**
+ * Whether the user turned Acceptable Ads back on while being in the
+ * Acceptable Ads experiment
+ *
+ * @type {boolean}
+ */
+defaults.aa_experiment_user_restored = false;
+
+/**
+ * UTC days (days since the epoch) on which something was blocked, covering
+ * the last 28 days. Stays on the device; only the count is used as a fact.
+ *
+ * @type {number[]}
+ */
+defaults.activeDays = [];
+
+/**
+ * UTC day (days since the epoch) on which active day tracking started.
+ * Usage cohorts only apply once 28 days have been tracked.
+ *
+ * @type {number}
+ */
+defaults.activeDaysSince = 0;
+
+/**
  * A timestamp that indicates when the extension was installed
  *
  * @type {number}
@@ -525,22 +557,13 @@ export let Prefs = {
       throw new Error("Attempt to change preference type");
 
     if (value == defaultValue) {
-      let oldValue = overrides[preference];
       delete overrides[preference];
-
-      // Firefox 66 fails to emit storage.local.onChanged events for falsey
-      // values. https://bugzilla.mozilla.org/show_bug.cgi?id=1541449
-      if (
-        !oldValue &&
-        info.platform == "gecko" &&
-        parseInt(info.platformVersion, 10) == 66
-      )
-        onStorageChanged({ [prefToKey(preference)]: { oldValue } }, "local");
-
+      eventEmitter.emit(preference);
       return browser.storage.local.remove(prefToKey(preference));
     }
 
     overrides[preference] = value;
+    eventEmitter.emit(preference);
     return (customSave.get(preference) || savePref)(preference);
   },
 
@@ -661,20 +684,6 @@ function addPreference(pref) {
   });
 }
 
-function onStorageChanged(changes) {
-  for (let key in changes) {
-    let pref = keyToPref(key);
-    if (pref && pref in defaults) {
-      let change = changes[key];
-      if ("newValue" in change && change.newValue != defaults[pref])
-        overrides[pref] = change.newValue;
-      else delete overrides[pref];
-
-      eventEmitter.emit(pref);
-    }
-  }
-}
-
 async function init() {
   let prefs = Object.keys(defaults);
   prefs.forEach(addPreference);
@@ -715,8 +724,6 @@ async function init() {
       // removing the API, it gives an asynchronous error which we ignore here.
     }
   }
-
-  browser.storage.onChanged.addListener(onStorageChanged);
 
   // EWE 0.8.0 made the notifications API asynchronous, so we need to
   // cache ignored notification categories to continue to be able to

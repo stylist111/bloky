@@ -28,7 +28,8 @@ export async function commonRun(subsInput, scriptsOutputDir) {
   await promisify(exec)(`npm run subs-convert -- -i ${fetchedSubscription} -o ${convertedRulesets} -s ${subsOutput}`);
   await promisify(exec)(`npm run subs-generate -- -i ${convertedRulesets} -o ${rulesetsFile} -d ${arrayOfDefaultEnabledRulesets.join(" ")} -p rulesets/`);
 
-  await writeCustomMV3Subscriptions(subsInput, scriptsOutputDir);
+  // The converted subscriptions have the diff URLs of their filter lists
+  await writeCustomMV3Subscriptions(subsOutput, scriptsOutputDir);
 
   console.log(`✅ Rulesets and subscriptions generated in ${scriptsOutputDir}`);
 }

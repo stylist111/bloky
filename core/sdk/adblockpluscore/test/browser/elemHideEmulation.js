@@ -719,6 +719,184 @@ describe("Element hiding emulation", function() {
     }
   });
 
+  it("Pseudo-class: unqualified :-abp-contains hides the root element", async function() {
+    let element = createElement(null, "div");
+    element.textContent = "foo";
+
+    if (await applyElemHideEmulation([":-abp-contains(foo)"])) {
+      expectHidden(testDocument.documentElement);
+    }
+  });
+
+  it("Pseudo-class: not selector: containing an unqualified :-abp-contains", async function() {
+    let toHide = createElement(null, "span");
+    toHide.textContent = "bar";
+    let toShow = createElement(null, "span");
+    toShow.textContent = "foo";
+
+    if (await applyElemHideEmulation(["span:not(:-abp-contains(foo))"])) {
+      expectVisible(toShow);
+      expectHidden(toHide);
+    }
+  });
+
+  it("Pseudo-class: not selector: element is unhidden when text changes to match :-abp-contains", async function() {
+    let toUnhide = createElement(null, "span");
+    toUnhide.textContent = "bar";
+
+    if (await applyElemHideEmulation(["span:not(:-abp-contains(foo))"])) {
+      expectHidden(toUnhide);
+
+      toUnhide.textContent = "foo";
+      await timeout(REFRESH_INTERVAL);
+
+      expectVisible(toUnhide);
+    }
+  });
+
+  it("Pseudo-class: not selector: :-abp-contains matching the parent, followed by a child combinator", async function () {
+    let sponsored = createElement();
+    sponsored.prepend("Sponsored");
+    let toShow = createElement(sponsored, "span");
+    let regular = createElement();
+    regular.prepend("Regular");
+    let toHide = createElement(regular, "span");
+
+    if (await applyElemHideEmulation(["span:not(div:-abp-contains(Sponsored) > span)"])) {
+      expectVisible(toShow);
+      expectHidden(toHide);
+    }
+  });
+
+  it("Pseudo-class: not selector: containing a has selector with :-abp-contains", async function() {
+    let toShow = createElement();
+    createElement(toShow, "span").textContent = "text";
+    let toHide = createElement();
+    createElement(toHide, "span").textContent = "other";
+
+    if (await applyElemHideEmulation(
+      ["div:not(:-abp-has(span:-abp-contains(text)))"]
+    )) {
+      expectVisible(toShow);
+      expectHidden(toHide);
+    }
+  });
+
+  it("Pseudo-class: not selector followed by contains on same element", async function() {
+    let toHide = createElement();
+    toHide.prepend("text");
+
+    let toShow = createElement();
+    toShow.prepend("exclude text");
+
+    if (await applyElemHideEmulation(["div:not(:-abp-contains(exclude)):-abp-contains(text)"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: not selector followed by sibling with contains", async function() {
+    createElement();
+    let toHide = createElement(null, "span");
+    toHide.textContent = "text";
+
+    let excludedDiv = createElement();
+    excludedDiv.prepend("exclude");
+    let toShow = createElement(null, "span");
+    toShow.textContent = "text";
+
+    if (await applyElemHideEmulation(["div:not(:-abp-contains(exclude)) + span:-abp-contains(text)"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: has selector: containing an unqualified :-abp-contains", async function() {
+    let toHide = createElement();
+    createElement(toHide, "span").textContent = "hide me";
+    let toShow = createElement();
+    createElement(toShow, "span").textContent = "show me";
+
+    if (await applyElemHideEmulation(["div:-abp-has(:-abp-contains(hide me))"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: has selector: containing a qualified :-abp-contains", async function() {
+    let toHide = createElement();
+    createElement(toHide, "p").textContent = "text";
+    let toShow = createElement();
+    createElement(toShow, "p").textContent = "other";
+
+    if (await applyElemHideEmulation(["div:-abp-has(p:-abp-contains(text))"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: has selector with contains: element unhidden when matching text changes", async function() {
+    let toUnhide = createElement();
+    let p = createElement(toUnhide, "p");
+    p.textContent = "text";
+
+    if (await applyElemHideEmulation(["div:-abp-has(p:-abp-contains(text))"])) {
+      expectHidden(toUnhide);
+
+      p.textContent = "other";
+      await timeout(REFRESH_INTERVAL);
+
+      expectVisible(toUnhide);
+    }
+  });
+
+  it("Pseudo-class: has selector with contains inside: adjacent sibling is hidden", async function() {
+    let matchingDiv = createElement();
+    createElement(matchingDiv, "p").textContent = "text";
+    let toHide = createElement(null, "span");
+
+    let otherDiv = createElement();
+    createElement(otherDiv, "p").textContent = "other";
+    let toShow = createElement(null, "span");
+
+    if (await applyElemHideEmulation(["div:-abp-has(> p:-abp-contains(text)) + span"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: has selector followed by contains on same element", async function() {
+    let toHide = createElement();
+    toHide.prepend("text");
+    createElement(toHide, "span");
+
+    let toShow = createElement();
+    toShow.prepend("other");
+    createElement(toShow, "span");
+
+    if (await applyElemHideEmulation(["div:-abp-has(span):-abp-contains(text)"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: has selector followed by sibling with contains", async function() {
+    let matchingDiv = createElement();
+    createElement(matchingDiv, "p");
+    let toHide = createElement(null, "span");
+    toHide.textContent = "text";
+
+    let otherDiv = createElement();
+    createElement(otherDiv, "p");
+    let toShow = createElement(null, "span");
+    toShow.textContent = "other";
+
+    if (await applyElemHideEmulation(["div:-abp-has(p) + span:-abp-contains(text)"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
   async function runTestQualifier(selector) {
     testDocument.body.innerHTML = `
       <style>
@@ -887,6 +1065,118 @@ describe("Element hiding emulation", function() {
       "#parent div:-abp-contains(Ad*)", expectations);
   });
 
+  it("Pseudo-class: contains selector: anchored regexp matches element nested in non-matching element", function() {
+    let expectations = {
+      parent: true,
+      middle: true,
+      inside: true,
+      sibling: true,
+      sibling2: true,
+      toHide: false
+    };
+    return runTestPseudoClassContains(
+      "div:-abp-contains(/^to hide/)", expectations);
+  });
+
+  it("Pseudo-class: contains selector: anchored regexp inside has selector matches nested element", function() {
+    let expectations = {
+      parent: false,
+      middle: true,
+      inside: true,
+      sibling: true,
+      sibling2: true,
+      toHide: true
+    };
+    return runTestPseudoClassContains(
+      "#parent:-abp-has(div:-abp-contains(/^to hide/))", expectations);
+  });
+
+  it("Pseudo-class: contains selector: text skips elements nested in non-matching elements", async function() {
+    let outer = createElement(null, "div", "outer", "Nothing");
+    let inner = createElement(outer, "div", "inner", "to see");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(Hello)"])) {
+      expectProcessed(outer, "outer");
+      expectNotProcessed(inner, "inner");
+    }
+  });
+
+  for (let argument of ["$9.99", "^_^", "/\\$9/", "/\\^_\\^/", "/\\\\b/"]) {
+    it(`Pseudo-class: contains selector: ${argument} skips elements nested in non-matching elements`, async function() {
+      let outer = createElement(null, "div", "outer", "Nothing");
+      let inner = createElement(outer, "div", "inner", "to see");
+
+      if (await applyElemHideEmulation([`div:-abp-contains(${argument})`])) {
+        expectProcessed(outer, "outer");
+        expectNotProcessed(inner, "inner");
+      }
+    });
+  }
+
+  it("Pseudo-class: contains selector: anchored regexp matches element added inside non-matching element", async function() {
+    let outer = createElement(null, "div", "outer", "Buy");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(/^Ad$/)"])) {
+      expectVisible(outer, "outer");
+
+      let inner = createElement(outer, "div", "inner", "Ad");
+      await timeout(REFRESH_INTERVAL);
+
+      expectVisible(outer, "outer");
+      expectHidden(inner, "inner");
+    }
+  });
+
+  for (let {regexp, before, text, after} of [
+    {regexp: "/^Ad/", before: "Buy", text: "Ad", after: ""},
+    {regexp: "/Ad$/", before: "", text: "Ad", after: "Buy"},
+    {regexp: "/\\bAd\\b/", before: "Buy", text: "Ad", after: ""},
+    {regexp: "/\\B-/", before: "x", text: "-", after: ""},
+    {regexp: "/Ad(?!s)/", before: "", text: "Ad", after: "s"},
+    {regexp: "/(?<!Buy)Ad/", before: "Buy", text: "Ad", after: ""}
+  ]) {
+    it(`Pseudo-class: contains selector: regexp ${regexp} matches element nested in non-matching element`, async function() {
+      let outer = createElement(null, "div", "outer");
+      outer.append(before);
+      let inner = createElement(outer, "div", "inner", text);
+      outer.append(after);
+
+      if (await applyElemHideEmulation([`div:-abp-contains(${regexp})`])) {
+        expectVisible(outer, "outer");
+        expectHidden(inner, "inner");
+      }
+    });
+  }
+
+  it("Pseudo-class: contains selector: elements nested in elements unrelated to DOM mutations are skipped", async function() {
+    let unrelated = createElement(null, "div", "unrelated");
+    let nested = createElement(unrelated, "div", "nested");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(/^Hello$/)"])) {
+      let nodePrototype = testDocument.defaultView.Node.prototype;
+      let originalContains = nodePrototype.contains;
+      let checkedElements = new Set();
+      nodePrototype.contains = function(other) {
+        checkedElements.add(this);
+        return originalContains.call(this, other);
+      };
+
+      let added;
+      try {
+        added = createElement(null, "div", "added");
+        await timeout(REFRESH_INTERVAL);
+      }
+      finally {
+        nodePrototype.contains = originalContains;
+      }
+
+      expectProcessed(added, "added");
+      assert.isFalse(checkedElements.has(nested),
+                     "The element with ID 'nested' should not have been " +
+                     "checked against the mutation targets");
+    }
+  });
+
   it("Pseudo-class: contains selector: elements may be unhidden if something changes", async function() {
     let element = createElement();
     element.innerText = "Sponsored";
@@ -902,6 +1192,104 @@ describe("Element hiding emulation", function() {
       await timeout(REFRESH_INTERVAL);
 
       expectVisible(element);
+    }
+  });
+
+  it("Pseudo-class: contains selector: with plain child combinator suffix", async function() {
+    let matchingDiv = createElement();
+    matchingDiv.prepend("text");
+    let toHide = createElement(matchingDiv, "p");
+    let otherDiv = createElement();
+    let toShow = createElement(otherDiv, "p");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(text) > p"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: contains selector: with plain descendant combinator suffix", async function() {
+    let matchingDiv = createElement();
+    matchingDiv.prepend("text");
+    let toHide = createElement(createElement(matchingDiv, "div"), "span");
+    let otherDiv = createElement();
+    let toShow = createElement(createElement(otherDiv, "div"), "span");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(text) span"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: contains selector: with adjacent sibling combinator suffix", async function() {
+    let matchingDiv = createElement();
+    matchingDiv.prepend("text");
+    let toHide = createElement(null, "span");
+    createElement();
+    let toShow = createElement(null, "span");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(text) + span"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: contains selector: with general sibling combinator suffix", async function() {
+    // toShow is created before matchingDiv so it is a preceding sibling,
+    // which the ~ combinator does not match.
+    let toShow = createElement(null, "span");
+    let matchingDiv = createElement();
+    matchingDiv.prepend("text");
+    createElement(null, "div"); // intervening element
+    let toHide = createElement(null, "span");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(text) ~ span"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: contains selectors: chained with child combinator", async function() {
+    let outerDiv = createElement();
+    outerDiv.prepend("outer");
+    let toHide = createElement(outerDiv, "p");
+    toHide.prepend("inner");
+    let toShow = createElement(outerDiv, "p");
+    toShow.prepend("other");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(outer) > p:-abp-contains(inner)"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: contains selectors: chained with adjacent sibling combinator", async function() {
+    let divA = createElement();
+    divA.prepend("A");
+    let toHide = createElement();
+    toHide.prepend("B");
+    createElement(); // intervening element so toShow is not adjacent to divA
+    let toShow = createElement();
+    toShow.prepend("B");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(A) + div:-abp-contains(B)"])) {
+      expectHidden(toHide);
+      expectVisible(toShow);
+    }
+  });
+
+  it("Pseudo-class: contains selector with child combinator suffix: element unhidden when ancestor text changes", async function() {
+    let container = createElement();
+    container.prepend("Sponsored");
+    let toUnhide = createElement(container, "span");
+
+    if (await applyElemHideEmulation(["div:-abp-contains(Sponsored) > span"])) {
+      expectHidden(toUnhide);
+
+      container.firstChild.textContent = "Regular";
+      await timeout(REFRESH_INTERVAL);
+
+      expectVisible(toUnhide);
     }
   });
 

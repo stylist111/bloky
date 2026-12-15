@@ -16,7 +16,7 @@
  */
 
 /* For ESLint: List any global identifiers used in this file below */
-/* global activateTab, connectUIPort, delayedSubscriptionSelection,
+/* global activateTab, browser, connectUIPort, delayedSubscriptionSelection,
    getStorageCookie, initializeProxies,
    isPremiumFilterListURL, License,
    MABPayment, selected, send,
@@ -77,33 +77,51 @@ function replaceAnnoyances(subsList) {
   return subsList;
 }
 
-// Whether the "Hide AI search summaries" option is rolled out to the
-// current user, read before the lists are prepared
-let aiSummariesRolledOut = false;
-
-// The "Hide AI search summaries" row is hidden while the list is not a
-// recommended subscription yet (entries that come only from
-// betafish-subscriptions.json have no "type") or while the option is not
-// rolled out to the user. Users who already subscribed keep seeing it.
-function isHiddenAiSummariesList([adblockId, entry]) {
-  if (adblockId !== "ai_summaries" || entry.subscribed) {
-    return false;
-  }
-  return !entry.type || !aiSummariesRolledOut;
-}
-
 function cleanUpSubs(subs) {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const subsWithoutPremium = subs.filter(([_, entry]) => !isPremiumFilterListURL(entry.url));
-  const subsWithoutHidden = subsWithoutPremium.filter((sub) => !isHiddenAiSummariesList(sub));
-  const subsWithoutAnnoyances = replaceAnnoyances(subsWithoutHidden);
+  const subsWithoutAnnoyances = replaceAnnoyances(subsWithoutPremium);
   return subsWithoutAnnoyances;
+}
+
+// Native language names, as used for the language filter list labels
+let languageNames = new Map();
+
+async function loadLanguageNames() {
+  try {
+    const response = await fetch(browser.runtime.getURL("data/locales.json"));
+    const { nativeNames } = await response.json();
+    languageNames = new Map(Object.entries(nativeNames));
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error(error);
+  }
+}
+
+// Language filter lists are labelled with the native names of their
+// languages, plus "EasyList" for the lists that include EasyList
+function getLanguageFilterListLabel(filterList) {
+  const names = filterList.languages.map((code) => languageNames.get(code) || code);
+  const label = [...new Set(names)].join(", ");
+  if (/\+EasyList$/.test(filterList.title)) {
+    return `${label} + EasyList`;
+  }
+  return label;
+}
+
+// Language filter lists are identified by their filter list ID, which is how
+// they are told apart from EasyList (see subscriptionadapter.js)
+function getFilterListLabel(filterList, adblockId) {
+  if (filterList.language === true && adblockId === filterList.id) {
+    return getLanguageFilterListLabel(filterList);
+  }
+  return translateIDs(adblockId);
 }
 
 function addLabelAndId(entry, adblockIdKey) {
   return {
     ...entry,
-    label: translateIDs(adblockIdKey),
+    label: getFilterListLabel(entry, adblockIdKey),
     adblockId: adblockIdKey,
   };
 }
@@ -201,9 +219,12 @@ const removeBottomLine = function (section) {
 function FilterListUtil() {}
 
 FilterListUtil.sortFilterListArrays = (newFilters) => {
-  // Sort alphabetically
+  // Sort alphabetically, except for the language filter lists, which keep the
+  // order of the filter list index like in Adblock Plus
   for (const filterList in filterListSections) {
-    filterListSections[filterList].array.sort((a, b) => (a.label > b.label ? 1 : -1));
+    if (filterList !== "languageFilterList") {
+      filterListSections[filterList].array.sort((a, b) => (a.label > b.label ? 1 : -1));
+    }
   }
   // Move AA privacy after AA
   const aaSection = filterListSections.adblockFilterList.array;
@@ -773,6 +794,7 @@ function LanguageSelectUtil() {}
 // Inputs:
 //   filterList:object - An entry from a filterListSections array.
 //   index:int - The position in the language select where this option should appear.
+// The SDK marks the language filter lists that the user isn't offered as hidden
 function OptionForFilterList(filterList, index) {
   this.optionTag = $("<option>", {
     value: filterList.adblockId,
@@ -843,7 +865,7 @@ CheckboxForFilterList.prototype = {
           const index = $this.attr("adblockId").split("_")[1];
           const entry = filterListSections.languageFilterList.array[index];
           if (!Object.prototype.hasOwnProperty.call(entry, "label")) {
-            entry.label = translateIDs(adblockId);
+            entry.label = getFilterListLabel(entry, adblockId);
           }
 
           const option = new OptionForFilterList(entry, index);
@@ -1038,9 +1060,15 @@ CustomFilterListUploadUtil.updateExistingFilterList = (existingFilterList) => {
   removeBottomLine("custom_filters");
 };
 
+// Adds a filter list that combines a language one with EasyList without a row
+// of its own, since the background adds or turns on the lists it includes
+// instead, which show up as usual. Returns whether the URL was such a list.
+CustomFilterListUploadUtil.addCombinedFilterList = async (url) =>
+  (await SubscriptionsProxy.addCombined(url)) === true;
+
 // Binds events for key press 'enter' and click for upload box.
 CustomFilterListUploadUtil.bindControls = () => {
-  $("#btnNewSubscriptionUrl").on("click", () => {
+  $("#btnNewSubscriptionUrl").on("click", async () => {
     let url = $("#txtNewSubscriptionUrl").val();
     const abpRegex = /^abp.*\Wlocation=([^&]+)/i;
     if (abpRegex.test(url)) {
@@ -1049,6 +1077,11 @@ CustomFilterListUploadUtil.bindControls = () => {
     }
 
     url = url.trim();
+    if (await CustomFilterListUploadUtil.addCombinedFilterList(url)) {
+      $("#txtNewSubscriptionUrl").val("");
+      return;
+    }
+
     const subscribeTo = `url:${url}`;
 
     const existingFilterList = FilterListUtil.checkUrlForExistingFilterList(url);
@@ -1112,6 +1145,11 @@ async function onFilterChangeHandler(action, items) {
             .prev()
             .find("input")
             .prop("checked", true);
+        }
+        // EasyList can be added in the background, along with a language
+        // filter list that requires it
+        if (entry.adblockId === "easylist") {
+          $("#easylist_info").slideUp();
         }
       }
       if (eventAction && eventAction === "subscription.removed") {
@@ -1199,11 +1237,10 @@ async function onFilterChangeHandler(action, items) {
 
 $(async () => {
   // Retrieves list of filter lists from the background.
-  const [subs, experimentFlags] = await Promise.all([
+  const [subs] = await Promise.all([
     SubscriptionAdapter.getAllSubscriptionsMinusText(),
-    modulesAsGlobal.ewe.experiments.getFlags(),
+    loadLanguageNames(),
   ]);
-  aiSummariesRolledOut = modulesAsGlobal.subscriptions.isAiSummariesRolledOut(experimentFlags);
   // Initialize page using subscriptions from the background.
   // Copy from update subscription list + setsubscriptionlist
   // Move highlighted filters to top of Other Filters section

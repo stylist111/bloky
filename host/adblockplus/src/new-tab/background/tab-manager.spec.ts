@@ -209,6 +209,11 @@ describe("TabManager", () => {
         configurable: true,
         writable: true
       });
+      Object.defineProperty(ewe.remoteConfig, "recordSeen", {
+        value: jest.fn().mockResolvedValue(undefined),
+        configurable: true,
+        writable: true
+      });
 
       jest.mocked(getBehavior).mockReturnValue({
         target: "https://example.com",
@@ -246,6 +251,15 @@ describe("TabManager", () => {
 
       /* eslint-disable-next-line @typescript-eslint/unbound-method */
       expect(browser.tabs.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("records the opened tab as seen", async () => {
+      await queueOpenNewTab();
+
+      /* eslint-disable-next-line @typescript-eslint/unbound-method */
+      expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledTimes(1);
+      /* eslint-disable-next-line @typescript-eslint/unbound-method */
+      expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledWith("newTab");
     });
   });
 });

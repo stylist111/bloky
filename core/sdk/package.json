@@ -1,6 +1,6 @@
 {
   "name": "@eyeo/webext-ad-filtering-solution",
-  "version": "4.1.0",
+  "version": "5.0.0",
   "description": "eyeo's WebExtension Ad-Filtering Solution",
   "repository": {
     "type": "git",
@@ -57,9 +57,9 @@
     "webextension-polyfill": "*"
   },
   "devDependencies": {
-    "@eyeo/filterlists": "1.0.105",
-    "@eyeo/get-browser-binary": "0.26.0",
-    "@eyeo/snippets": "2.18.0",
+    "@eyeo/filterlists": "1.0.111",
+    "@eyeo/get-browser-binary": "0.27.0",
+    "@eyeo/snippets": "2.21.0",
     "@eyeo/test-utils": "*",
     "copy-webpack-plugin": "14.0.0",
     "css-loader": "5.2.7",
@@ -98,7 +98,6 @@
     "test": "npm run -w adblockpluscore test:unit && npm run test:unit && npm run test:scripts",
     "test:bundle": "node test/bundle/run.js",
     "test:functional": "node test/runners/functional.js",
-    "test:performance": "node test/runners/performance.js",
     "test:scripts": "mocha test/scripts/*.js",
     "test:unit": "mocha --config ./test/unit/.mocharc.json ./test/unit/**/*.js",
     "subs-init": "node scripts/initSubscriptions.js",

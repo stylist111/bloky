@@ -1,5 +1,87 @@
 # Unreleased
 
+# 6.58.0 - 2026-12-15
+
+- Updated snippets to 2.21.0
+- Image Swap no longer logs an error for every fixed-position element on a
+  page. Fixed-position elements are still never replaced.
+- Distraction Control reports now include when the Distraction Control filter
+  list was last updated.
+
+# 6.57.0 - 2026-12-08
+
+- Pages opened by in-product campaigns no longer receive experiment and cohort
+  information from users who opted out of data collection.
+
+# 6.56.0 - 2026-12-01
+
+- Installs in the IPM holdout experiment group no longer receive in-product
+  messages, unless a message is marked as exempt.
+- Updated snippets to 2.20.0
+- Existing installs can now be switched over to the language filter lists
+  without EasyList, like new installs. This is rolled out gradually. All
+  switched installs are offered those filter lists from then on, and a
+  language filter list that includes EasyList (for example
+  "Deutsch + EasyList") is replaced by EasyList plus the language filter list
+  without it (for example "Deutsch").
+- Restored support for Firefox 115 ESR, which Mozilla still supports on older
+  operating systems.
+- On installs that get EasyList and language filter lists separately,
+  subscribing to a language filter list that includes EasyList (for example
+  "Deutsch + EasyList"), through a link on a website or by entering its address
+  in the Filter lists tab, now adds or turns on EasyList and the language
+  filter list on their own instead.
+- Reduced background CPU and memory usage when updating filters, blocked-ad
+  counts, and settings by notifying preference listeners directly instead of
+  through `browser.storage.onChanged`.
+- In element hiding emulation filters, `:-abp-contains()` selectors can now be
+  used without being prefixed with other selectors. This is useful when being
+  nested inside `:not` selectors, for example
+  `example.com#?#p:not(:-abp-contains(example))`.
+- Fixed `:-abp-contains()` not checking the contained region too broadly when
+  used in a `:not` selector, resulting in elements being incorrectly not hidden.
+- Fixed `:not` selectors containing other custom element hiding emulation
+  selectors like `:-abp-contains()` not correctly matching subsequent sibling
+  elements. This has also been fixed for `:-abp-has` / `:has` selectors.
+
+# 6.55.0 - 2026-11-24
+
+- Updated snippets to 2.19.0
+
+- Admin policies that add a language filter list that needs EasyList no
+  longer remove EasyList, or other filter lists that it needs.
+- On installs that get EasyList and language filter lists separately, admin
+  policies that add a language filter list that includes EasyList now add
+  EasyList and the language filter list on their own instead. Such policies
+  should be updated, as the filter lists that include EasyList will be removed
+  in a future version.
+- When the extension is installed by an administrator, for example on managed
+  work or school devices, the first run page now opens only the first time for
+  each browser account, instead of after every reinstall. This doesn't apply to
+  Firefox.
+- Fixed element hiding filters using `:-abp-contains()` with a regular
+  expression that depends on the text around a match, such as `^` and `$`
+  anchors, not hiding elements nested inside non-matching elements.
+
+# 6.54.0 - 2026-11-17
+
+- New installs are now offered language filter lists without EasyList (for
+  example "Deutsch") in the Filter lists tab, to match the filter lists they
+  get. Existing installs keep being offered the ones that include EasyList
+  (for example "Deutsch + EasyList"). On new installs, adding a language
+  filter list that relies on EasyList also adds EasyList, or turns it back on,
+  if needed.
+- New installs whose browser language has its own filter list now get EasyList
+  and that filter list separately, instead of one filter list combining both.
+  Existing installs keep their filter lists.
+- Language filter lists in the Filter lists tab are now named after the
+  languages they cover, in those languages (for example "Deutsch"). Lists that
+  include EasyList end with "+ EasyList".
+
+# 6.53.0 - 2026-11-10
+
+This release contains only minor updates and under-the-hood changes.
+
 # 6.52.0 - 2026-11-03
 
 - Fixed users who upgraded from a Manifest V2 build, mostly on Edge, being

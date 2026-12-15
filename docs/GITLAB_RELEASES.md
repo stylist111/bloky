@@ -117,6 +117,46 @@ Each secret holds a JSON object with the publisher ID, item ID and service
 account; see `tools/release/stores/chrome/config.js`. Each service account
 has to be added to its publisher in the developer dashboard.
 
+## Reading Chrome Web Store metrics
+
+The `chrome_web_store_metrics` job reads each host's daily installs,
+uninstalls, users, impressions and page views from the Chrome Web Store, as
+totals and split by country, operating system and so on, plus the rating
+summary. It runs `tools/release/stores/chrome/metrics.js`, which saves the
+result to the bucket `eyeo-data-chromewebstore` in the `eyeo-data` project,
+one file per host and day. Every run reads the last 7 days again and replaces
+their files. The BigQuery tables
+`eyeo-data.data.fct_chrome_web_store_metrics_daily` and
+`eyeo-data.data.fct_chrome_web_store_rating_summary_daily` read the files
+directly. The job keeps no artifacts, because this repository and its
+pipelines are public.
+
+Google allows one service account per publisher, so the job reads the store
+with the same `cws-adblock` and `cws-abp` service accounts as the uploads. It
+asks for a read-only token. It writes to the bucket as a separate service
+account, `cws-metrics-writer`, which can do nothing else. The job doesn't use
+the `gitlab` pool of the release tags. Its own pool, `gitlab-cws-metrics`,
+only accepts a job that runs in the protected environment
+`chrome-web-store-metrics`, in a scheduled pipeline on `main`.
+
+To run it, a pipeline schedule on `main` has to set the variable
+`CHROME_WEB_STORE_METRICS` to `true`. The schedule's owner has to be allowed
+to deploy to the environment (Settings → CI/CD → Protected environments),
+otherwise GitLab doesn't start the job.
+
+To fill in older days, set `CHROME_WEB_STORE_METRICS_DAYS` on the schedule to
+the number of days to read, run the schedule once by hand, and remove the
+variable again. Without it the job reads the last 7 days.
+
+The store limits how many pages of metrics the `eyeo-extensions` project can
+read: 100 per minute and 200 per day, as seen on 30 November 2026. Both hosts
+share these limits. A normal run reads about 35 pages for both hosts, and a
+run over 35 days reads more than 100. When the limit per minute is reached,
+the job waits a minute and tries the page again, up to 5 times. When the limit
+per day is reached, the job fails with `QUOTA_EXCEEDED`, and reading works
+again after midnight Pacific Time. So fill in at most about a month per day,
+and don't run a failed job again on the same day.
+
 ## Troubleshooting
 
 | The error mentions                            | Likely cause                                                           |
@@ -125,5 +165,7 @@ has to be added to its publisher in the developer dashboard.
 | `secretmanager.googleapis.com` (403 or 404)   | The job's identity can't read the secret, or the secret has no version |
 | `iamcredentials.googleapis.com` (403)         | The job's identity can't act as the service account                    |
 | `chromewebstore.googleapis.com` (403)         | The service account isn't added to the publisher                       |
+| `storage.googleapis.com` (403)                | The metrics job's writer account can't write to the bucket             |
 | `contains version X, but Y is being released` | The release has the wrong build; don't upload it                       |
+| `[chrome-web-store] QUOTA_EXCEEDED`           | The day's metrics quota is used up; run it again the next day          |
 | `[chrome-web-store] FAILED`                   | The store rejected the package; check the developer dashboard          |

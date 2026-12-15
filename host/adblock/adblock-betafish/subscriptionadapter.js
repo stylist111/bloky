@@ -14,39 +14,107 @@
  * You should have received a copy of the GNU General Public License
  * along with AdBlock.  If not, see <http://www.gnu.org/licenses/>.
  */
-/* For ESLint: List any global identifiers used in this file below */
-/* global browser */
-
 import * as ewe from "@eyeo/webext-ad-filtering-solution";
-import abRecommendationData from "./data/betafish-subscriptions.json";
+import * as logger from "~/utilities/background";
 
-const legacyDistractionControlIDs = {
-  "distraction-control-video": "https://cdn.adblockcdn.com/filters/distraction-control-video.txt",
-  "distraction-control-survey": "https://cdn.adblockcdn.com/filters/distraction-control-survey.txt",
-  "distraction-control-newsletter":
-    "https://cdn.adblockcdn.com/filters/distraction-control-newsletter.txt",
-  "distraction-control-push": "https://cdn.adblockcdn.com/filters/distraction-control-push.txt",
+const EASYLIST_ID = "8C13E995-8F06-4927-BEA7-6C845FB7EEBF";
+
+// AdBlock IDs of the recommended filter lists, other than the language
+// filter lists, by filter list ID. The options pages use the AdBlock IDs.
+const adblockIds = new Map([
+  // EasyList
+  [EASYLIST_ID, "easylist"],
+  // Acceptable Ads
+  [ewe.subscriptions.ACCEPTABLE_ADS_ID, "acceptable_ads"],
+  // Acceptable Ads without third-party tracking
+  [ewe.subscriptions.ACCEPTABLE_ADS_PRIVACY_ID, "acceptable_ads_privacy"],
+  // ABP filters (Anti-Circumvention)
+  ["D4028CDD-3D39-4624-ACC7-8140F4EC3238", "anticircumvent"],
+  // EasyPrivacy
+  ["D72B6F06-52B2-4FED-96A2-1BF59CDD7AEC", "easyprivacy"],
+  // Fanboy's Social Blocking List
+  ["0A679439-445F-4DE7-84B9-88341F6DA520", "antisocial"],
+  // Fanboy's Annoyance List
+  ["0B0296EB-1CC5-49CD-AD38-8AF27420B7E4", "annoyances"],
+  // Premium - Distraction Control
+  ["CDAD4CF5-2706-42CB-B404-F5B9B61B8CAA", "distraction-control"],
+  // Free - Distraction Control
+  ["294D21F0-B3DC-11EF-9B01-F73C7F3A4DB5", "free_distraction_control"],
+  // Fanboy's Notifications Blocking List
+  ["5BD2BB73-459D-4A74-AF9D-A10157268350", "fb_notifications"],
+  // NoCoin Filter List
+  ["9CC3AF4D-EB89-4100-97C6-4EEE4F8A2E82", "bitcoin_mining_protection"],
+  // Premium - Block cookie consent pop-ups
+  ["588470E8-E163-4CD9-A909-521B2A3BE73F", "cookies-premium"],
+  // AI Search Summaries Filter List
+  ["19EE0193-A63B-48AF-B216-5671DF4FCD2D", "ai_summaries"],
+]);
+
+// Offered in the options page, but not in the filter list index, so the SDK
+// doesn't know it. It is downloaded like a custom filter list.
+const warningRemovalList = {
+  adblockId: "warning_removal",
+  url: "https://easylist-downloads.adblockplus.org/antiadblockfilters.txt",
 };
 
-const v3URLCheck =
-  browser.runtime.getManifest().manifest_version === 2
-    ? (url) => !url.includes("/v3/")
-    : (url) => url.includes("/v3/");
+// Language filter lists are the recommended "ads" lists with languages,
+// except for EasyList. They are identified by their filter list ID.
+function isLanguageRecommendation(recommendation) {
+  return (
+    recommendation.type === "ads" &&
+    recommendation.id !== EASYLIST_ID &&
+    Array.isArray(recommendation.languages) &&
+    recommendation.languages.length > 0
+  );
+}
+
+function findRecommendation({ id, url }) {
+  return ewe.subscriptions
+    .getRecommendations()
+    .find(
+      (recommendation) =>
+        (id && recommendation.id === id) ||
+        (url && (recommendation.url === url || recommendation.mv2URL === url)),
+    );
+}
+
+// Returns the AdBlock ID of a recommended filter list
+function getAdblockId(recommendation) {
+  if (adblockIds.has(recommendation.id)) {
+    return adblockIds.get(recommendation.id);
+  }
+  if (isLanguageRecommendation(recommendation)) {
+    return recommendation.id;
+  }
+  return null;
+}
+
+// Returns the recommended filter list with the given AdBlock ID
+function findRecommendationByAdblockId(adblockId) {
+  return ewe.subscriptions
+    .getRecommendations()
+    .find((recommendation) => getAdblockId(recommendation) === adblockId);
+}
 
 // Adapters & helpers to add the legacy AB 'id' to the ABP subscriptions
-// Also adds the 'language' and 'hidden' properties
+// Also adds the 'language' property
 const SubscriptionAdapter = (function getSubscriptionAdapter() {
   const addAdBlockProperties = function (sub) {
-    let subscription = { ...sub };
-    const { url } = subscription;
-    if (abRecommendationData[url]) {
-      subscription = Object.assign(subscription, abRecommendationData[url]);
-      if (Object.prototype.hasOwnProperty.call(sub, "languages")) {
-        subscription.languages = [].concat(sub.languages);
+    const subscription = { ...sub };
+    const recommendation = findRecommendation(subscription);
+    const adblockId = recommendation && getAdblockId(recommendation);
+    if (adblockId) {
+      subscription.adblockId = adblockId;
+      if (isLanguageRecommendation(recommendation)) {
+        subscription.languages = [].concat(recommendation.languages);
+        subscription.language = true;
+      } else {
+        subscription.language =
+          Array.isArray(subscription.languages) && subscription.languages.length > 0;
       }
-      if (!Object.prototype.hasOwnProperty.call(subscription, "language")) {
-        subscription.language = subscription.languages && subscription.languages.length > 0;
-      }
+    } else if (subscription.url === warningRemovalList.url) {
+      subscription.adblockId = warningRemovalList.adblockId;
+      subscription.language = false;
     }
     subscription.correctedURL = subscription.url;
     return subscription;
@@ -54,56 +122,23 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
 
   // Get the URL for the corresponding ID
   const getUrlFromId = function (searchID) {
-    for (const url in abRecommendationData) {
-      const subscription = abRecommendationData[url];
-      const { adblockId } = subscription;
-      if (searchID === adblockId && v3URLCheck(url)) {
-        return url;
-      }
+    if (searchID === warningRemovalList.adblockId) {
+      return warningRemovalList.url;
+    }
+    const recommendation = findRecommendationByAdblockId(searchID);
+    if (recommendation) {
+      return recommendation.url;
     }
     return "";
   };
 
   // Get the ID for the corresponding URL
   const getIdFromURL = function (searchURL) {
-    for (const url in abRecommendationData) {
-      const subscription = abRecommendationData[url];
-      const { adblockId } = subscription;
-      if (searchURL === url) {
-        return adblockId;
-      }
+    if (searchURL === warningRemovalList.url) {
+      return warningRemovalList.adblockId;
     }
-    return null;
-  };
-
-  // Get the MV2 URL for the corresponding ID
-  const getV2URLFromID = function (searchID) {
-    for (const url in abRecommendationData) {
-      const subscription = abRecommendationData[url];
-      const { id } = subscription;
-      if (searchID === id && !url.includes("/v3/")) {
-        return url;
-      }
-    }
-    return null;
-  };
-
-  // Get the MV2 URL for the corresponding URL
-  // if not found, return the passed parameter
-  const getV2URLFromURL = function (searchURL) {
-    const subscription = abRecommendationData[searchURL];
-    if (subscription && subscription.id) {
-      return getV2URLFromID(subscription.id);
-    }
-    return searchURL;
-  };
-
-  // determine if the specified filter list is a legacy
-  // Distraction Control filter list
-  // returns true if the ID is a legacy DC filter list URL
-  //         false otherwise
-  const isLegacyDistractionControlById = function (id) {
-    return Object.prototype.hasOwnProperty.call(legacyDistractionControlIDs, id);
+    const recommendation = findRecommendation({ url: searchURL });
+    return (recommendation && getAdblockId(recommendation)) || null;
   };
 
   // determine if the specified filter list is language specific
@@ -124,18 +159,6 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
       }
     }
     return false;
-  };
-
-  // Get the ID for the corresponding URL
-  const getSubscriptionInfoFromURL = function (searchURL) {
-    for (let subscription of ewe.subscriptions.getRecommendations()) {
-      subscription = addAdBlockProperties(subscription);
-      const { url } = subscription;
-      if (searchURL === url) {
-        return subscription;
-      }
-    }
-    return null;
   };
 
   // Unsubcribe the user from the subscription specified in the argument
@@ -169,82 +192,33 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
     return result;
   };
 
-  const rareFilterLists = {
-    "http://fanboy.co.nz/fanboy-turkish.txt": 56,
-    "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=adblockplus&mimetype=plaintext": 57,
-    "https://adblock.gardar.net/is.abp.txt": 58,
-    "https://github.com/SlashArash/adblockfa": 59,
-    "https://adblock.ee/list.php": 60,
-  };
-
-  // Get a binary string representation of the users subscriptions
-  const getSubscriptionsChecksum = async function () {
-    let resultA = 0;
-    let resultB = 0;
-    const subscriptions = await ewe.subscriptions.getSubscriptions();
-    subscriptions.forEach(async (subscription) => {
-      const sub = addAdBlockProperties(subscription);
-      let index = sub.index || 0; // 0 is the 'unkown' index
-      // if URL wasn't found in our subscription file, check the rareFilterLists to get the index
-      if (index === 0 && rareFilterLists[sub.url]) {
-        index = rareFilterLists[sub.url];
-      }
-      index = parseInt(index, 10);
-      // We can only use 31 bits because the leftmost bit is the signed bit
-      if (index < 31) {
-        resultA |= 2 ** index; // eslint-disable-line no-bitwise
-      } else {
-        resultB |= 2 ** (index - 31); // eslint-disable-line no-bitwise
-      }
-    });
-    return resultB.toString(2).padStart(32, "0") + resultA.toString(2).padStart(31, "0");
-  };
-
   // Get all subscriptions in the AB format
   // without the filter contents (text)
+  // The recommended subscriptions come first, in the order of the filter list
+  // index, which is the order of the language filter lists in the options page
   const getAllSubscriptionsMinusText = async function () {
     const userSubs = await getSubscriptionsMinusText();
+    const allSubs = {};
     for (const subscription of ewe.subscriptions.getRecommendations()) {
       const sub = addAdBlockProperties(subscription);
       const { adblockId } = sub;
-      if (!(adblockId in userSubs)) {
-        userSubs[adblockId] = sub;
+      if (adblockId in allSubs) {
+        Object.assign(allSubs[adblockId], sub);
+      } else if (adblockId in userSubs) {
+        allSubs[adblockId] = Object.assign(userSubs[adblockId], sub);
       } else {
-        Object.assign(userSubs[adblockId], sub);
+        allSubs[adblockId] = sub;
       }
     }
-    for (const url in abRecommendationData) {
-      let sub = { ...abRecommendationData[url] };
-      sub.url = url;
-      sub = addAdBlockProperties(sub);
-      const { adblockId } = sub;
-      if (!(adblockId in userSubs)) {
-        userSubs[adblockId] = sub;
-      }
-    }
-    return userSubs;
-  };
-  // Get all distraction control subscriptions
-  // without the filter contents (text)
-  const getDCSubscriptionsMinusText = async function () {
-    const userSubs = await getAllSubscriptionsMinusText();
-    const result = {};
     for (const adblockId in userSubs) {
-      const { url, type, title, homepage, hidden, subscribed, index } = userSubs[adblockId];
-      if (url === "https://easylist-downloads.adblockplus.org/adblock_premium.txt") {
-        result[adblockId] = {};
-        result[adblockId].subscribed = subscribed;
-        result[adblockId].adblockId = adblockId;
-        result[adblockId].url = url;
-        result[adblockId].userSubmitted = false;
-        result[adblockId].hidden = hidden;
-        result[adblockId].type = type;
-        result[adblockId].title = title;
-        result[adblockId].homepage = homepage;
-        result[adblockId].index = index;
+      if (!(adblockId in allSubs)) {
+        allSubs[adblockId] = userSubs[adblockId];
       }
     }
-    return result;
+    if (!(warningRemovalList.adblockId in allSubs)) {
+      allSubs[warningRemovalList.adblockId] = addAdBlockProperties(warningRemovalList);
+    }
+    return allSubs;
   };
 
   // Subcribe the user to the subscription specified in the argument
@@ -257,21 +231,49 @@ const SubscriptionAdapter = (function getSubscriptionAdapter() {
     }
   };
 
+  // Adds a filter list that combines a language one with EasyList for the
+  // user, and turns on the lists it includes that are off, since
+  // `ewe.subscriptions.add()` of it only adds the missing ones. Each one that
+  // fails is logged without keeping the others from being turned on. Resolves
+  // to false for other URLs, which the caller adds as usual.
+  const addCombined = async function (url) {
+    const includedUrls = ewe.subscriptions.getIncludedSubscriptionURLs(url);
+    if (includedUrls.length === 0) {
+      return false;
+    }
+
+    const options = { reason: ewe.subscriptions.REASONS.USER_ACTION };
+    try {
+      await ewe.subscriptions.add(url, options);
+    } catch (error) {
+      logger.error(`Failed to add the filter lists that ${url} includes\n${error}`);
+    }
+
+    const subscriptions = await ewe.subscriptions.getSubscriptions();
+    const disabledUrls = new Set(
+      subscriptions
+        .filter((subscription) => !subscription.enabled)
+        .map((subscription) => subscription.url),
+    );
+    for (const includedUrl of includedUrls.filter((each) => disabledUrls.has(each))) {
+      try {
+        await ewe.subscriptions.enable(includedUrl, options);
+      } catch (error) {
+        logger.error(`Failed to turn on ${includedUrl}\n${error}`);
+      }
+    }
+    return true;
+  };
+
   return {
-    getSubscriptionInfoFromURL,
     getUrlFromId,
     unsubscribe,
     subscribe,
+    addCombined,
     getSubscriptionsMinusText,
-    getSubscriptionsChecksum,
     getAllSubscriptionsMinusText,
-    getDCSubscriptionsMinusText,
     getIdFromURL,
-    isLegacyDistractionControlById,
-    legacyDistractionControlIDs,
     isLanguageSpecific,
-    getV2URLFromID,
-    getV2URLFromURL,
   };
 })();
 

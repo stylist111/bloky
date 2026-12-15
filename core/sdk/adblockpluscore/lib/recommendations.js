@@ -50,6 +50,14 @@ class Recommendation {
   }
 
   /**
+   * The ids of the subscriptions that this one combines.
+   * @type {?Array.<string>}
+   */
+  get includes() {
+    return this._source.includes;
+  }
+
+  /**
    * The type of the recommended filter subscription.
    * @type {string}
    */

@@ -311,6 +311,15 @@
   "options_language_empty": {
     "message": "Δεν έχετε φίλτρα ειδικά για κάποια γλώσσα."
   },
+  "options_easylist_notice_title": {
+    "message": "Το EasyList είναι απενεργοποιημένο."
+  },
+  "options_easylist_notice_description": {
+    "message": "Το Adblock Plus το χρειάζεται για να αποκλείει διαφημίσεις στους περισσότερους ιστότοπους, γι' αυτό συνιστούμε να το διατηρείτε πάντα ενεργοποιημένο."
+  },
+  "options_easylist_notice_turn_on": {
+    "message": "Ενεργοποίηση του EasyList"
+  },
   "options_language_filter_list": {
     "message": "Λίστες φίλτρων γλώσσας"
   },

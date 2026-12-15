@@ -21,14 +21,16 @@ import expect from "expect";
 import {TEST_PAGES_URL, TEST_PAGES_DOMAIN, TEST_ADMIN_PAGES_URL}
   from "@eyeo/test-utils/sdk-urls";
 import {clearRequestLogs, isMV3, Page, setEndpointResponse, shouldBeLoaded,
-        setMinTimeout, waitForAssertion, waitForSubscriptionToBeSynchronized,
-        clearEndpointResponse} from "./utils.js";
+        setMinTimeout, sleep, waitForAssertion,
+        waitForSubscriptionToBeSynchronized, clearEndpointResponse}
+  from "./utils.js";
 import {wait} from "./polling.js";
 import {addFilter, EWE, runInBackgroundPage, getTestEvents, clearTestEvents,
         expectTestEvents} from "./messaging.js";
 import {VALID_FILTER_TEXT, subAntiCVLocal, subTestUpdatable2,
         subEasylistLive, subTestCustom1, subTestCustom2, subAcceptableAdsLive,
-        subTestUpdatable1, subAntiCVLive, subTestNoDNR, subTestAllowingFilter}
+        subTestUpdatable1, subAntiCVLive, subTestNoDNR, subTestAllowingFilter,
+        subEasylistPlusGermanyLive, subEasylistGermanyLive}
   from "./fixtures/subscriptions.js";
 import {isFuzzingServiceWorker} from "./mocha/mocha-runner.js";
 
@@ -185,8 +187,8 @@ describe("Subscriptions", function() {
       expect(subs.length).toEqual(3);
 
       // If the test fails with "downloadStatus": "synchronize_connection_error"
-      // the diff_url property from live subscriptions in
-      // test/scripts/custom-subscriptions.json probably needs to be updated
+      // the extension probably needs to be built again, so that it bundles the
+      // current diff URLs of the live subscriptions
       if (isMV3()) {
         for (let sub of subs) {
           expect(sub).toEqual(expect.objectContaining({
@@ -265,6 +267,25 @@ describe("Subscriptions", function() {
       expect.objectContaining({url: VALID_SUBSCRIPTION_URL}),
       expect.objectContaining({url: VALID_SUBSCRIPTION_URL_2})
     ]);
+  });
+
+  it("adds the lists a combined list includes once the installation uses language-only lists", async function() {
+    const urlOf = subscription =>
+      (isMV3() ? subscription.url : subscription.mv2_url);
+    const reason = await EWE.testing._getPrefs("language_only_filter_lists");
+    await EWE.testing._setPrefs("language_only_filter_lists", "default");
+
+    try {
+      await EWE.subscriptions.add(urlOf(subEasylistPlusGermanyLive));
+
+      const subscriptions = await EWE.subscriptions.getSubscriptions();
+      expect(subscriptions.map(({url}) => url)).toEqual(
+        [urlOf(subEasylistLive), urlOf(subEasylistGermanyLive)]
+      );
+    }
+    finally {
+      await EWE.testing._setPrefs("language_only_filter_lists", reason);
+    }
   });
 
   it("gets subscriptions for a filter", async function() {
@@ -872,6 +893,96 @@ describe("Subscriptions", function() {
     });
   });
 
+  describe("rulesetEnabled", function() {
+    beforeEach(async function() {
+      await EWE.testing._resetSubscriptionLedger();
+    });
+
+    it("reports whether the browser has enabled a bundled subscription's ruleset", async function() {
+      if (!isMV3()) {
+        this.skip();
+      }
+      setMinTimeout(this, 10000);
+
+      await EWE.subscriptions.add(VALID_SUBSCRIPTION_URL);
+      expect(await EWE.subscriptions.getSubscriptions()).toEqual([
+        expect.objectContaining({
+          url: VALID_SUBSCRIPTION_URL,
+          enabled: true,
+          rulesetEnabled: true
+        })
+      ]);
+      expect(await EWE.subscriptions.getLedger()).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            url: VALID_SUBSCRIPTION_URL,
+            state: "enabled",
+            rulesetEnabled: true
+          })
+        ])
+      );
+
+      // The browser can drop a ruleset behind the extension's back, e.g.
+      // when it doesn't fit the static rule limit shared by all extensions.
+      await DNR.updateEnabledRulesets({
+        disableRulesetIds: [subTestCustom1.id]
+      });
+      try {
+        expect(await EWE.subscriptions.getSubscriptions()).toEqual([
+          expect.objectContaining({
+            url: VALID_SUBSCRIPTION_URL,
+            enabled: true,
+            rulesetEnabled: false
+          })
+        ]);
+        expect(await EWE.subscriptions.getLedger()).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              url: VALID_SUBSCRIPTION_URL,
+              state: "enabled",
+              rulesetEnabled: false
+            })
+          ])
+        );
+      }
+      finally {
+        await DNR.updateEnabledRulesets({
+          enableRulesetIds: [subTestCustom1.id]
+        });
+      }
+    });
+
+    it("is left out for a subscription without a bundled ruleset", async function() {
+      if (!isMV3()) {
+        this.skip();
+      }
+
+      await EWE.subscriptions.add(USER_SUBSCRIPTION_URL);
+
+      let [subscription] = await EWE.subscriptions.getSubscriptions();
+      expect(subscription.url).toEqual(USER_SUBSCRIPTION_URL);
+      expect(subscription).not.toHaveProperty("rulesetEnabled");
+      let [entry] = await EWE.subscriptions.getLedger();
+      expect(entry.url).toEqual(USER_SUBSCRIPTION_URL);
+      expect(entry).not.toHaveProperty("rulesetEnabled");
+    });
+
+    it("is left out on Manifest V2", async function() {
+      if (isMV3()) {
+        this.skip();
+      }
+
+      await EWE.subscriptions.add(VALID_SUBSCRIPTION_URL);
+
+      let [subscription] = await EWE.subscriptions.getSubscriptions();
+      expect(subscription.url).toEqual(VALID_SUBSCRIPTION_URL);
+      expect(subscription).not.toHaveProperty("rulesetEnabled");
+      let [entry] = await EWE.subscriptions.getLedger();
+      expect(entry.url).toEqual(VALID_SUBSCRIPTION_URL);
+      expect(entry).not.toHaveProperty("rulesetEnabled");
+    });
+  });
+
   describe("Subscription ledger", function() {
     const LEDGER_KEY = "ewe:subscriptionLedger";
 
@@ -1195,6 +1306,142 @@ describe("Subscriptions", function() {
         expect(await getStoredLedger()).toEqual({
           [USER_SUBSCRIPTION_URL]: entry("enabled", "user_action"),
           [USER_SUBSCRIPTION_URL_2]: entry("disabled", "user_action")
+        });
+      });
+    });
+
+    describe("Migration to the language-only filter lists", function() {
+      const MIGRATION_FLAG = "language-only-filter-lists-migration";
+      const MIGRATION_TIMEOUT = 10000;
+      // Long enough for a migration that wrongly goes ahead to be noticed
+      const NO_MIGRATION_WAIT = 2000;
+
+      setMinTimeout(this, 3 * MIGRATION_TIMEOUT);
+
+      async function getSubscriptionStates() {
+        const subscriptions = await EWE.subscriptions.getSubscriptions();
+        return subscriptions.map(({url, enabled}) => [url, enabled]);
+      }
+
+      async function expectSubscriptionStates(expected,
+                                              timeout = MIGRATION_TIMEOUT) {
+        await waitForAssertion(async() => {
+          expect(await getSubscriptionStates()).toEqual(expected);
+        }, timeout);
+      }
+
+      async function expectLedger(expected) {
+        await waitForAssertion(async() => {
+          expect(await getStoredLedger()).toEqual(expected);
+        }, MIGRATION_TIMEOUT);
+      }
+
+      // The test extension is a new installation, which the migration leaves
+      // to addDefaults() until it has a reason. The combined list can only be
+      // added before that, since add() adds the lists it includes afterwards.
+      async function addCombinedList(url) {
+        await EWE.testing._setPrefs("language_only_filter_lists", null);
+        await EWE.subscriptions.add(url);
+        await EWE.testing._setPrefs("language_only_filter_lists", "default");
+      }
+
+      let languageOnlyFilterLists;
+
+      beforeEach(async function() {
+        languageOnlyFilterLists =
+          await EWE.testing._getPrefs("language_only_filter_lists");
+      });
+
+      afterEach(async function() {
+        await EWE.testing._setPrefs("language_only_filter_lists",
+                                    languageOnlyFilterLists);
+      });
+
+      describe("with bundled filter lists [mv3-only]", function() {
+        const combined = subEasylistPlusGermanyLive;
+        const partIds = [subEasylistLive.id, subEasylistGermanyLive.id];
+
+        it("replaces a combined list once the flag is turned on", async function() {
+          await addCombinedList(combined.url);
+
+          await EWE.experiments.overrideFlag(MIGRATION_FLAG, true);
+
+          await expectSubscriptionStates([
+            [subEasylistLive.url, true],
+            [subEasylistGermanyLive.url, true]
+          ]);
+          await expectLedger({
+            [combined.url]: entry("removed", "migration"),
+            [subEasylistLive.url]: entry("enabled", "migration"),
+            [subEasylistGermanyLive.url]: entry("enabled", "migration")
+          });
+          const enabledRulesets = await DNR.getEnabledRulesets();
+          expect(enabledRulesets).toEqual(expect.arrayContaining(partIds));
+          expect(enabledRulesets).not.toContain(combined.id);
+        });
+
+        it("keeps the lists of a disabled combined list disabled", async function() {
+          await addCombinedList(combined.url);
+          await EWE.subscriptions.disable(combined.url);
+          await EWE.testing._resetSubscriptionLedger();
+
+          await EWE.experiments.overrideFlag(MIGRATION_FLAG, true);
+
+          await expectSubscriptionStates([
+            [subEasylistLive.url, false],
+            [subEasylistGermanyLive.url, false]
+          ]);
+          await expectLedger({
+            [combined.url]: entry("removed", "migration"),
+            [subEasylistLive.url]: entry("disabled", "migration"),
+            [subEasylistGermanyLive.url]: entry("disabled", "migration")
+          });
+          const enabledRulesets = await DNR.getEnabledRulesets();
+          for (const id of [...partIds, combined.id]) {
+            expect(enabledRulesets).not.toContain(id);
+          }
+        });
+
+        it("keeps the combined list while the flag is off", async function() {
+          await addCombinedList(combined.url);
+          await EWE.testing._resetSubscriptionLedger();
+          // Also on an installation that the migration switched over before
+          await EWE.testing._setPrefs("language_only_filter_lists", "migration");
+
+          await EWE.experiments.overrideFlag(MIGRATION_FLAG, false);
+          await sleep(NO_MIGRATION_WAIT);
+
+          expect(await getSubscriptionStates()).toEqual([[combined.url, true]]);
+          expect(await DNR.getEnabledRulesets()).toContain(combined.id);
+          expect(await getStoredLedger()).toEqual({});
+        });
+      });
+
+      describe("with downloaded filter lists [mv2-only]", function() {
+        const combined = subEasylistPlusGermanyLive;
+        // The lists are downloaded from the live servers
+        const DOWNLOAD_TIMEOUT = 60000;
+
+        it("replaces a combined list once its lists are downloaded", async function() {
+          setMinTimeout(this, 2 * DOWNLOAD_TIMEOUT);
+          await addCombinedList(combined.mv2_url);
+          await EWE.testing._resetSubscriptionLedger();
+
+          await EWE.experiments.overrideFlag(MIGRATION_FLAG, true);
+
+          await expectSubscriptionStates([
+            [subEasylistLive.mv2_url, true],
+            [subEasylistGermanyLive.mv2_url, true]
+          ], DOWNLOAD_TIMEOUT);
+          await expectLedger({
+            [combined.mv2_url]: entry("removed", "migration"),
+            [subEasylistLive.mv2_url]: entry("enabled", "migration"),
+            [subEasylistGermanyLive.mv2_url]: entry("enabled", "migration")
+          });
+          for (const part of [subEasylistLive, subEasylistGermanyLive]) {
+            expect(await EWE.subscriptions.getFilters(part.mv2_url))
+              .not.toEqual([]);
+          }
         });
       });
     });

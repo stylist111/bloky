@@ -21,7 +21,7 @@ variables:
   npm_config_prefer_offline: "true"
   # Oldest supported versions
   OLDEST_CHROMIUM_MV3_VERSION: "127.0.6533.0"
-  OLDEST_FIREFOX_VERSION: "128.0"
+  OLDEST_FIREFOX_VERSION: "115.0"
 
 # Pipeline rules
 workflow:
@@ -79,7 +79,7 @@ stages:
 build:docs:
   stage: build
   before_script:
-    - npm install
+    - npm ci
   script:
     - DOCS_ERROR=$(npm run -w=@eyeo/webext-ad-filtering-solution docs 2>&1 >/dev/null) && if [ ! -z "$DOCS_ERROR" ]; then echo $DOCS_ERROR && false; fi
     - npm run -w=@eyeo/webext-ad-filtering-solution docs-adblockpluscore
@@ -95,7 +95,7 @@ build:safari:
     - !reference [.needs-parent-build, needs]
   before_script:
     - !reference [.macos-image, before_script]
-    - npm install
+    - npm ci
   script:
     - npm run -w=@eyeo/webext-ad-filtering-solution build:safari
   artifacts:
@@ -218,7 +218,7 @@ func:v2:firefox:oldest:
     # to install it ourselves
     - choco uninstall -y nodejs nodejs.install
     - choco install -y --no-progress nodejs-lts --version 24.20.0
-    - npm install
+    - npm ci
     # Edge 150 self-stages its AppX package on launch (StagePackageByUriAsync),
     # which runs setup.exe; on the runner that crashed with 0xc06d007e (a
     # missing-module / VC++ runtime error) and tore the test session down.
@@ -505,7 +505,7 @@ int:safari:
     - for i in 1 2 3; do rm -rf "${TMPDIR:-/tmp}/asdf-java-$(whoami).cache"; asdf install java openjdk-22 && break; sleep 5; done
     - asdf global java openjdk-22
     - grep -q "127.0.0.1 testpages.eyeo.com" /etc/hosts || echo "127.0.0.1 testpages.eyeo.com" | sudo tee -a /etc/hosts
-    - npm install
+    - npm ci
   script:
     - ./core/sdk/test/scripts/safari.sh
   artifacts:
@@ -519,12 +519,12 @@ int:safari:
   extends: .functional
   stage: performance
   script:
-    - docker run $DOCKER_OPTIONS -e NODE_OPTIONS="--max-old-space-size=4096" --entrypoint npm $FUNCTIONAL_IMAGE run -w @eyeo/webext-ad-filtering-solution test:performance -- $PARAMS
+    - docker run $DOCKER_OPTIONS -e NODE_OPTIONS="--max-old-space-size=8192" --entrypoint npm $FUNCTIONAL_IMAGE run -w @eyeo/test-utils test:performance -- $PARAMS
 
 perf:v3:chrome:
   extends: .performance
   variables:
-    PARAMS: 3 chrome
+    PARAMS: chrome
 
 perf:save-baseline:v3:chrome:
   extends: .performance
@@ -536,6 +536,6 @@ perf:save-baseline:v3:chrome:
     when: on_success
     expire_in: 1 day
   variables:
-    PARAMS: 3 chrome --saveBaseline
+    PARAMS: chrome --saveBaseline
   rules:
     - if: $SAVE_BASELINE == "true"

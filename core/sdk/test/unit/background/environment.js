@@ -65,7 +65,8 @@ class Browser {
 
     this.storage = {
       local: new StorageArea(),
-      session: new StorageArea()
+      session: new StorageArea(),
+      sync: new StorageArea()
     };
 
     this.tabs = {

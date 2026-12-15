@@ -66,6 +66,15 @@ describe("Messaging category: subscriptions", () => {
     expect(value).toStrictEqual(mockReturnValue);
   });
 
+  it("subscriptions.getPolicyUrls", async () => {
+    (utils.send as jest.Mock).mockImplementation(async () => mockReturnValue);
+
+    const value = await subscriptions.getPolicyUrls();
+
+    expect(utils.send).toHaveBeenCalledWith("subscriptions.getPolicyUrls");
+    expect(value).toStrictEqual(mockReturnValue);
+  });
+
   it("subscriptions.getRecommendations", async () => {
     (utils.send as jest.Mock).mockImplementation(async () => mockReturnValue);
 

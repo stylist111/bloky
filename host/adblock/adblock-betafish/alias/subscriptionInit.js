@@ -134,10 +134,14 @@ function removeSubscriptions() {
     if ("managed" in browser.storage) {
       browser.storage.managed.get(null).then(
         async (items) => {
+          const keptUrls = getUrlsKeptByPolicy();
           for (let key in items) {
             if (key === "remove_subscriptions" && Array.isArray(items[key]) && items[key].length) {
               for (let inx = 0; inx < items[key].length; inx++) {
-                if (await ewe.subscriptions.has(items[key][inx])) {
+                if (
+                  !keptUrls.has(items[key][inx]) &&
+                  (await ewe.subscriptions.has(items[key][inx]))
+                ) {
                   await ewe.subscriptions.remove(items[key][inx], {
                     reason: ewe.subscriptions.REASONS.ADMIN_POLICY,
                   });
@@ -158,6 +162,57 @@ function removeSubscriptions() {
       resolve();
     }
   });
+}
+
+/**
+ * Returns the URLs of the filter lists that an admin policy adds. On
+ * installations that use language-only filter lists, `ewe.subscriptions.add()`
+ * adds the lists that a filter list combining a language one with EasyList
+ * includes instead of it.
+ *
+ * Kept after the combined filter lists are removed
+ * (https://eyeo.atlassian.net/browse/LOVEAB-78), since admin policies naming
+ * them stay supported.
+ *
+ * @param {string[]} urls - Filter list URLs from the admin policy
+ * @returns {string[]} The URLs, with each combined filter list replaced by the
+ *   URLs of the lists it includes
+ */
+function getPolicySubscriptionUrls(urls) {
+  return urls.flatMap((url) => {
+    const includedUrls =
+      typeof url === "string" ? ewe.subscriptions.getIncludedSubscriptionURLs(url) : [];
+    return includedUrls.length > 0 ? includedUrls : [url];
+  });
+}
+
+/**
+ * Returns the URLs of the ads filter lists (EasyList and language filter
+ * lists) that the admin policy adds, and of the lists those require, e.g.
+ * EasyList. The policy doesn't remove these.
+ *
+ * @returns {Set<string>} The URLs, for both manifest versions
+ */
+function getUrlsKeptByPolicy() {
+  const urls = Prefs.additional_subscriptions;
+  if (!Array.isArray(urls)) {
+    return new Set();
+  }
+
+  const recommendations = ewe.subscriptions.getRecommendations();
+  const addedUrls = getPolicySubscriptionUrls(urls);
+  const keptIds = recommendations
+    .filter(
+      ({ type, url, mv2URL }) =>
+        type === "ads" && (addedUrls.includes(url) || addedUrls.includes(mv2URL)),
+    )
+    .flatMap(({ id, requires }) => [id, ...(requires || [])]);
+  // The policy may name a filter list by either of its URLs
+  return new Set(
+    recommendations
+      .filter(({ id }) => keptIds.includes(id))
+      .flatMap(({ url, mv2URL }) => (mv2URL ? [url, mv2URL] : [url])),
+  );
 }
 
 async function addAdditionalSubscriptions() {

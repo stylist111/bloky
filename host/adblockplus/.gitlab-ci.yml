@@ -48,6 +48,7 @@ stages:
   - unit
   - compliance
   - end-to-end
+  - performance
 
 # Pipeline rules
 .always:
@@ -243,7 +244,7 @@ comp:MV2:firefox:latest:
 comp:MV2:firefox:oldest:
   extends: .compliance:MV2
   variables:
-    BROWSER: firefox 128.0
+    BROWSER: firefox 115.0
     EXTENSION: adblockplus-firefox-*-mv2.xpi
 
 ################################################################################
@@ -328,3 +329,18 @@ end-to-end:MV3:chrome:beta:
     MANIFEST_VERSION: 3
     BROWSER: chrome
     BROWSER_VERSION: beta
+
+################################################################################
+# Performance tests
+################################################################################
+
+perf:MV3:chrome:
+  extends: .performance-host
+  variables:
+    EXTENSION: adblockplus
+
+perf:save-baseline:MV3:chrome:
+  extends: .performance-host-save-baseline
+  variables:
+    EXTENSION: adblockplus
+    BASELINE_FILE: host/adblockplus/test/performance/baseline_docker.json

@@ -866,6 +866,7 @@ export async function showOnpageDialog(
   }
 
   uiServerLogger.behavior("dialog_injected", dialog.ipmId ?? "", dialog.ipmId);
+  void ewe.remoteConfig.recordSeen("onPageDialog");
   logPersistentOpdEvent("rendered", dialog, displayCount);
   return ShowOnpageDialogResult.shown;
 }

@@ -10,6 +10,7 @@ import * as tasks from "./build/tasks/index.mjs";
 import * as config from "./build/config/index.mjs";
 import * as configParser from "./build/configParser.mjs";
 import * as gitUtils from "./build/utils/git.mjs";
+import normalizeFileMode from "./build/utils/gulp-normalize-file-mode.mjs";
 
 const argumentParser = new argparse.ArgumentParser({
   description: "Build the extension",
@@ -191,7 +192,7 @@ async function buildPacked() {
   const steps = await getBuildSteps(options);
 
   return new Promise((resolve, reject) =>
-    merge(steps).pipe(output).on("finish", resolve).on("error", reject),
+    merge(steps).pipe(normalizeFileMode()).pipe(output).on("finish", resolve).on("error", reject),
   );
 }
 

@@ -17,6 +17,7 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as browser from "webextension-polyfill";
+import * as ewe from "@eyeo/webext-ad-filtering-solution";
 import {
   addCohortAssignmentsSearchParam,
   addExperimentsSearchParams,
@@ -53,6 +54,9 @@ vi.mock("@eyeo/webext-ad-filtering-solution", () => ({
     ServerLogger: class {
       behavior = vi.fn();
     },
+  },
+  remoteConfig: {
+    recordSeen: vi.fn(),
   },
 }));
 
@@ -160,6 +164,15 @@ describe("TabManager", () => {
       await Promise.all([onCommandsProcessed(), onCommandsProcessed()]);
 
       expect(browser.tabs.create).toHaveBeenCalledTimes(1);
+    });
+
+    it("records the opened tab as seen", async () => {
+      vi.mocked(ewe.remoteConfig.recordSeen).mockClear();
+      const [, , onCommandsProcessed] = vi.mocked(setNewTabCommandHandler).mock.calls[0];
+      await onCommandsProcessed();
+
+      expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledTimes(1);
+      expect(ewe.remoteConfig.recordSeen).toHaveBeenCalledWith("newTab");
     });
   });
 });

@@ -24,6 +24,7 @@ import * as tasks from "./build/webext/tasks/index.mjs";
 import * as config from "./build/webext/config/index.mjs";
 import * as configParser from "./build/webext/configParser.mjs";
 import * as gitUtils from "./build/webext/utils/git.mjs";
+import normalizeFileMode from "./build/webext/utils/gulp-normalize-file-mode.mjs";
 import url from "url";
 
 const argumentParser = new argparse.ArgumentParser({
@@ -247,7 +248,11 @@ async function buildPacked() {
   const steps = await getBuildSteps(options);
 
   return new Promise((resolve, reject) =>
-    merge(steps).pipe(output).on("finish", resolve).on("error", reject)
+    merge(steps)
+      .pipe(normalizeFileMode())
+      .pipe(output)
+      .on("finish", resolve)
+      .on("error", reject)
   );
 }
 

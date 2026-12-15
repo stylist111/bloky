@@ -121,6 +121,31 @@ describe("url", () => {
       expect(result.endsWith(fragment)).toBe(true);
       expect(result).toContain(query);
     });
+
+    it("should not add the params if the user opted out of data collection", async () => {
+      vi.spyOn(getStartInfo(), "isOptedOut").mockResolvedValue(true);
+      const url =
+        "http://example.com/level1;name=foo/level2;name=bar/?query=1#fragment1";
+
+      const result = await addExperimentsSearchParams(url);
+
+      expect(result).toBe(new URL(url).href);
+      const { searchParams } = new URL(result ?? "");
+      expect(searchParams.has(ExperimentSearchParameterKeys.revision)).toBe(
+        false,
+      );
+      expect(searchParams.has(ExperimentSearchParameterKeys.variants)).toBe(
+        false,
+      );
+    });
+
+    it("should return null if an invalid URL is given and the user opted out of data collection", async () => {
+      vi.spyOn(getStartInfo(), "isOptedOut").mockResolvedValue(true);
+
+      const result = await addExperimentsSearchParams("__invalid_url__");
+
+      expect(result).toBe(null);
+    });
   });
 
   describe("addCohortsAssignmentsSearchParams", () => {
@@ -163,6 +188,26 @@ describe("url", () => {
       expect(result.startsWith(path)).toBe(true);
       expect(result.endsWith(fragment)).toBe(true);
       expect(result).toContain(query);
+    });
+
+    it("should not add the param if the user opted out of data collection", async () => {
+      vi.spyOn(getStartInfo(), "isOptedOut").mockResolvedValue(true);
+      const url =
+        "http://example.com/level1;name=foo/level2;name=bar/?query=1#fragment1";
+
+      const result = await addCohortAssignmentsSearchParam(url);
+
+      expect(result).toBe(new URL(url).href);
+      const { searchParams } = new URL(result ?? "");
+      expect(searchParams.has(CohortIdsSearchParameterKey)).toBe(false);
+    });
+
+    it("should return null if an invalid URL is given and the user opted out of data collection", async () => {
+      vi.spyOn(getStartInfo(), "isOptedOut").mockResolvedValue(true);
+
+      const result = await addCohortAssignmentsSearchParam("__invalid_url__");
+
+      expect(result).toBe(null);
     });
   });
 });

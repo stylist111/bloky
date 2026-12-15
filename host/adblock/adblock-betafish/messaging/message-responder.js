@@ -37,6 +37,7 @@ import {
   isValidTheme,
 } from "../prefs/background";
 import SubscriptionAdapter from "../subscriptionadapter";
+import { initialize } from "../alias/subscriptionInit";
 import DataCollectionV2 from "../datacollection.v2";
 import LocalDataCollection from "../localdatacollection";
 import ExcludeFilter from "../excludefilter";
@@ -221,6 +222,12 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return;
     case "subscriptions.has":
       return processMessageResponse(sendResponse, ewe.subscriptions.has(message.url));
+    case "subscriptions.addCombined":
+      // The message may have woken the background before the SDK started
+      return processMessageResponse(
+        sendResponse,
+        initialize.then(() => SubscriptionAdapter.addCombined(message.url)),
+      );
     case "getUserFilters":
       sendResponse({ response: getUserFilters() });
       return;

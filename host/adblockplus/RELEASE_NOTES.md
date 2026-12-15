@@ -1,5 +1,86 @@
 # Unreleased
 
+# 4.56.0 - 2026-12-15
+
+- Updated snippets to 2.21.0
+
+# 4.55.0 - 2026-12-08
+
+- Added support for an experiment that turns off Acceptable Ads for a group of
+  users who have it turned on. Acceptable Ads is turned back on when the
+  experiment ends, unless the user changed it themselves in the meantime.
+- Pages opened by in-product campaigns no longer receive experiment and cohort
+  information from users who opted out of data collection.
+
+# 4.54.0 - 2026-12-01
+
+- Installs in the IPM holdout experiment group no longer receive in-product
+  messages, unless a message is marked as exempt.
+- Updated snippets to 2.20.0
+- Existing installs can now be switched over to the language filter lists
+  without EasyList, like new installs. This is rolled out gradually. All
+  switched installs are offered those filter lists from then on. While
+  EasyList is turned off, the settings page shows them a notice with a
+  button that turns it back on. A language filter list that includes
+  EasyList (for example "EasyList Germany+EasyList") is replaced by EasyList
+  plus the language filter list without it (for example "EasyList Germany").
+  If it was turned off, the filter lists added in its place are turned off
+  too. If it was on, they are turned on.
+- Restored support for Firefox 115 ESR, which Mozilla still supports on older
+  operating systems. Firefox for Android is supported from the same version.
+- On installs that get EasyList and language filter lists separately,
+  subscribing to a language filter list that includes EasyList (for example
+  "EasyList Germany+EasyList"), through a link on a website or by entering its
+  address in the settings, now adds or turns on EasyList and the language
+  filter list on their own instead.
+- Reduced background CPU and memory usage when updating filters, blocked-ad
+  counts, and settings by notifying preference listeners directly instead of
+  through `browser.storage.onChanged`.
+- In element hiding emulation filters, `:-abp-contains()` selectors can now be
+  used without being prefixed with other selectors. This is useful when being
+  nested inside `:not` selectors, for example
+  `example.com#?#p:not(:-abp-contains(example))`.
+- Fixed `:-abp-contains()` not checking the contained region too broadly when
+  used in a `:not` selector, resulting in elements being incorrectly not hidden.
+- Fixed `:not` selectors containing other custom element hiding emulation
+  selectors like `:-abp-contains()` not correctly matching subsequent sibling
+  elements. This has also been fixed for `:-abp-has` / `:has` selectors.
+
+# 4.53.0 - 2026-11-24
+
+- Updated snippets to 2.19.0
+
+- On installs that get EasyList and language filter lists separately, admin
+  policies that add a language filter list that includes EasyList now add
+  EasyList and the language filter list on their own instead. Such policies
+  should be updated, as the filter lists that include EasyList will be removed
+  in a future version.
+- When the extension is installed by an administrator, for example on managed
+  work or school devices, the first run page now opens only the first time for
+  each browser account, instead of after every reinstall. This doesn't apply to
+  Firefox.
+- Fixed element hiding filters using `:-abp-contains()` with a regular
+  expression that depends on the text around a match, such as `^` and `$`
+  anchors, not hiding elements nested inside non-matching elements.
+
+# 4.52.0 - 2026-11-17
+
+- On installs that get EasyList and language filter lists separately, the
+  settings page now shows a notice while EasyList is turned off, with a button
+  that turns it back on.
+- New installs are now offered language filter lists without EasyList (for
+  example "Deutsch") in the settings page and in language filter list
+  recommendations, to match the filter lists they get. Existing installs keep
+  being offered the ones that include EasyList (for example "Deutsch +
+  English"). On new installs, adding or turning back on a language filter list
+  that relies on EasyList also adds EasyList, or turns it back on, if needed,
+  and changing the language keeps EasyList.
+- New installs whose browser language has its own filter list now get EasyList
+  and that filter list separately, instead of one filter list combining both.
+  Existing installs keep their filter lists.
+
+# 4.51.0 - 2026-11-10
+
 - Added extension install time to the uninstall URL.
 
 # 4.50.0 - 2026-11-03

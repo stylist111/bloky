@@ -18,8 +18,8 @@
 import browser from "./browser.js";
 
 import {validate as validateSubscriptions} from "./subscriptions-validator.js";
-import {rulesetExistsInManifest, getFilterText, sumRuleCounts}
-  from "./subscriptions-utils.js";
+import {rulesetExistsInManifest, getFilterText, sumRuleCounts,
+        getEnabledRulesetIds} from "./subscriptions-utils.js";
 import {Subscription, CountableSubscription, RegularSubscription,
         FullUpdatableSubscription, SpecialSubscription,
         DiffUpdatableSubscription}
@@ -34,13 +34,16 @@ import {filterEngine} from "./core.js";
 import {EventDispatcher} from "./types.js";
 import {convertFilter} from "./filters.js";
 import {disableDynamicRules} from "./dnr-filters.js";
+import {getIncludedSubscriptionURLs} from "./combined-subscriptions.js";
 import {default as sentry} from "./sentry.js";
 import {Prefs} from "./prefs.js";
 import {ServerLogger} from "./telemetry/server-logger.js";
 import {withKeepAlive} from "./keepalive.js";
 import account from "./account/index.js";
-import {REASONS, STATES, record as recordChange,
+import {REASONS, KNOWN_REASONS, STATES, record as recordChange,
         getEntries as getLedgerEntries} from "./subscription-ledger.js";
+import {recordAddDefaultsStart, recordAddDefaultsEnd,
+        recordAddDefaultsSkipped} from "./add-defaults-trace.js";
 
 const ACCEPTABLE_ADS_ID = "0798B6A2-94A4-4ADF-89ED-BEC112FC4C7F";
 const ACCEPTABLE_ADS_MV2_URL = "https://easylist-downloads.adblockplus.org/exceptionrules.txt";
@@ -87,17 +90,32 @@ function convertSubscription(subscription) {
   };
 }
 
-function convertRecommendation({id, languages, title, requires, type, url,
-                                mv2URL}) {
+function convertRecommendation({id, languages, title, includes, requires, type,
+                                url, mv2URL}) {
+  // Language-only lists are hidden until addDefaults(), or the migration away
+  // from the lists that combine others, has picked EasyList plus
+  // language-only lists, and the lists that combine others from then on.
+  // Only `ads` lists, since others combine or require lists too, e.g. the
+  // premium Distraction Control list.
+  const otherLanguageListIds =
+    Prefs.language_only_filter_lists ? includes : requires;
+  const hidden = type == "ads" &&
+    !!otherLanguageListIds && otherLanguageListIds.length > 0;
+
   if (!browser.declarativeNetRequest) {
     // In MV2 we have to switch the URL to be the mv2URL
-    return {id, languages, title, requires, type, url: mv2URL};
+    return {id, languages, title, requires, type, url: mv2URL, hidden};
   }
 
-  return {id, languages, title, requires, type, url, mv2URL};
+  return {id, languages, title, requires, type, url, mv2URL, hidden};
 }
 
-function getSubscription(url) {
+/**
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @returns {?Subscription} The added subscription, if there is one.
+ */
+export function getSubscription(url) {
   let subscription = Subscription.fromURL(url);
 
   if (filterEngine.filterStorage.hasSubscription(subscription) &&
@@ -132,6 +150,101 @@ export async function hasAcceptableAdsEnabled() {
   }
 
   return false;
+}
+
+/**
+ * Puts the bundled subscriptions that each subscription requires, directly
+ * or indirectly, before it, so that a language list comes with EasyList.
+ * @param {Array<Recommendation>} subscriptions The subscriptions to add.
+ * @returns {Array<Recommendation>} The subscriptions and the ones they
+ *   require, each one once.
+ */
+function withRequiredSubscriptions(subscriptions) {
+  const recommendationsById = new Map(
+    Array.from(recommendations(), each => [each.id, each]));
+  const visitedURLs = new Set();
+  const result = [];
+
+  /**
+   * Adds the bundled subscriptions that a subscription requires, and then
+   * the subscription itself, unless it was added already.
+   * @param {Recommendation} subscription The subscription to add.
+   */
+  function visit(subscription) {
+    // Marking before following `requires` stops cycles from recursing.
+    if (visitedURLs.has(subscription.url)) {
+      return;
+    }
+    visitedURLs.add(subscription.url);
+
+    for (const id of subscription.requires || []) {
+      const required = recommendationsById.get(id);
+      if (required) {
+        visit(required);
+      }
+    }
+    result.push(subscription);
+  }
+
+  for (const subscription of subscriptions) {
+    visit(subscription);
+  }
+  return result;
+}
+
+/**
+ * Finds the bundled subscriptions that a subscription requires, directly or
+ * indirectly, once `addDefaults()`, or the migration away from the lists
+ * that combine others, has picked EasyList plus language-only lists for the
+ * installation.
+ * @param {string} url The URL of the subscription.
+ * @returns {Array<Recommendation>} The required subscriptions, each before
+ *   the ones that require it. Empty for other installations, and for
+ *   subscriptions that aren't bundled or don't require any.
+ */
+function getRequiredSubscriptions(url) {
+  if (!Prefs.language_only_filter_lists) {
+    return [];
+  }
+
+  const subscription = Array.from(recommendations()).find(
+    each => each.url == url || each.mv2URL == url);
+  if (!subscription) {
+    return [];
+  }
+
+  return withRequiredSubscriptions([subscription])
+    .filter(each => each !== subscription);
+}
+
+/**
+ * Adds the subscriptions that another one requires, or enables the ones that
+ * were added but disabled. One that fails doesn't stop the others.
+ * @param {Array<Recommendation>} requiredSubscriptions The required
+ *   subscriptions, each before the ones that require it.
+ * @param {string} [reason] Why the subscription that requires them is added
+ *   or enabled.
+ * @returns {Promise<Array<Error>>} The errors of the ones that failed.
+ */
+async function addOrEnableRequiredSubscriptions(requiredSubscriptions,
+                                                reason) {
+  const errors = [];
+  for (const {url, mv2URL} of requiredSubscriptions) {
+    const requiredURL = browser.declarativeNetRequest ? url : mv2URL;
+    try {
+      const subscription = getSubscription(requiredURL);
+      if (!subscription) {
+        await add(requiredURL, {reason});
+      }
+      else if (subscription.disabled) {
+        await enable(requiredURL, {reason});
+      }
+    }
+    catch (e) {
+      errors.push(e);
+    }
+  }
+  return errors;
 }
 
 /**
@@ -173,6 +286,12 @@ export function getDefaultSubscriptions(uiLanguage) {
   for (let subscription of recommendations()) {
     switch (subscription.type) {
       case "ads":
+        // A list that combines others is replaced by a language list and
+        // the lists it requires.
+        if (subscription.includes && subscription.includes.length > 0) {
+          break;
+        }
+
         if (subscription.languages.includes(currentLang)){
           hasCurrentLang = true;
           adSubscriptions.push(subscription);
@@ -199,6 +318,7 @@ export function getDefaultSubscriptions(uiLanguage) {
   if (adSubscriptions.length == 0) {
     adSubscriptions = adSubscriptionsDefaultLang;
   }
+  adSubscriptions = withRequiredSubscriptions(adSubscriptions);
 
   // if we have the preferred AA in the list - use it only,
   // otherwise use all listed AA subscriptions
@@ -217,7 +337,12 @@ export function getDefaultSubscriptions(uiLanguage) {
           hasCurrentLang, hasDefaultLang};
 }
 
-function shouldAddDefaultSubscriptions() {
+/**
+ * @ignore
+ * @returns {boolean} Whether the installation has no subscriptions that
+ *   would keep `addDefaults()` from adding the default ones.
+ */
+export function shouldAddDefaultSubscriptions() {
   let {filterStorage} = filterEngine;
   for (let subscription of filterStorage.subscriptions()) {
     if (browser.declarativeNetRequest) {
@@ -303,19 +428,24 @@ async function enableRuleset(rulesetId) {
   }
 }
 
+/**
+ * Turns a static ruleset off, keeping the changes that diff updates made to
+ * it.
+ * @ignore
+ * @param {string} rulesetId The ID of the ruleset.
+ */
+export async function disableStaticRuleset(rulesetId) {
+  // Don't disable already disabled ruleset (causes error in Safari)
+  const enabledRulesetIds =
+    await browser.declarativeNetRequest.getEnabledRulesets();
+  if (enabledRulesetIds.includes(rulesetId)) {
+    await updateEnabledRulesets(enabledRulesetIds, [], [rulesetId]);
+  }
+}
+
 async function disableRuleset(rulesetId) {
   if (browser.declarativeNetRequest && rulesetExistsInManifest(rulesetId)) {
-    // Don't disable already disabled ruleset (causes error in Safari)
-    let enabledRulesetIds =
-      await browser.declarativeNetRequest.getEnabledRulesets();
-    if (enabledRulesetIds.includes(rulesetId)) {
-      await updateEnabledRulesets(
-        enabledRulesetIds,
-        [],
-        [rulesetId]
-      );
-    }
-
+    await disableStaticRuleset(rulesetId);
     await disableDynamicRules(rulesetId);
 
     if (!isSafari()) {
@@ -342,7 +472,14 @@ export async function validate(bundledSubscriptions,
     bundledSubscriptions, bundledSubscriptionsPath);
 }
 
-async function remove(url, {reason} = {}) {
+/**
+ * Removes a subscription, without the subscriptions it requires.
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @param {Object} [options]
+ * @param {string} [options.reason] Why it's removed.
+ */
+export async function remove(url, {reason} = {}) {
   let subscription = getSubscription(url);
 
   if (!subscription) {
@@ -514,7 +651,13 @@ export function isSynchronizing(url) {
   return filterEngine.filterStorage.synchronizer.isExecuting(url);
 }
 
-async function add(url, properties = {}) {
+/**
+ * Adds a subscription, without the subscriptions it requires.
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @param {Object} [properties] Set on the new subscription, see `add()`.
+ */
+export async function add(url, properties = {}) {
   if (!Subscription.isValidURL(url)) {
     throw new Error(`Invalid subscription URL provided: ${url}`);
   }
@@ -589,7 +732,122 @@ async function add(url, properties = {}) {
   }
 }
 
-async function disable(url, {reason} = {}) {
+/**
+ * Adds the missing ones among the lists that a combined list includes, in
+ * its place. Unlike `add()` of them, it skips the ones that are added
+ * already.
+ * @param {Array<string>} urls The URLs of the lists it includes.
+ * @param {string} [reason] Why the combined list is added.
+ */
+async function addIncludedSubscriptions(urls, reason) {
+  const errors = [];
+  for (const url of urls) {
+    if (getSubscription(url)) {
+      continue;
+    }
+
+    try {
+      await addWithRequiredSubscriptions(url, {reason});
+    }
+    catch (e) {
+      errors.push(...(e instanceof AggregateError ? e.errors : [e]));
+    }
+  }
+  throwErrors(errors);
+}
+
+/**
+ * The public `add()`. Only it and the public `enable()` bring the required
+ * subscriptions. Restoring subscriptions from the ledger and moving them to
+ * Manifest V3 call the internal functions instead, to keep their recorded
+ * state.
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @param {Object} [properties] See `add()`.
+ */
+export async function addWithRequiredSubscriptions(url, properties = {}) {
+  const includedURLs = getIncludedSubscriptionURLs(url);
+  if (includedURLs.length > 0) {
+    await addIncludedSubscriptions(includedURLs, properties.reason);
+    return;
+  }
+
+  const errors = [];
+  const requiredSubscriptions = getRequiredSubscriptions(url);
+  // A subscription that is already added keeps its required subscriptions in
+  // whatever state the user left them.
+  if (requiredSubscriptions.length > 0 && !getSubscription(url)) {
+    errors.push(...await addOrEnableRequiredSubscriptions(
+      requiredSubscriptions, properties.reason));
+  }
+
+  try {
+    await add(url, properties);
+  }
+  catch (e) {
+    errors.push(e);
+  }
+  throwErrors(errors);
+}
+
+/**
+ * Enables a subscription, without the subscriptions it requires.
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @param {Object} [options]
+ * @param {string} [options.reason] Why it's enabled.
+ */
+export async function enable(url, {reason} = {}) {
+  const subscription = getSubscription(url);
+
+  if (!subscription) {
+    throw new Error(`Subscription does not exist: ${url}`);
+  }
+
+  if (browser.declarativeNetRequest) {
+    await enableRuleset(subscription.id);
+  }
+
+  // Note: we must mark the subscription as enabled after
+  // we actually finish with the restoring of dynamic rules
+  // as marking subscription as enabled triggers the subscription update,
+  // and the diff update processing which includes dynamic rules operations
+  // can happen in parallel with restoring of dynamic rules here.
+  const wasDisabled = subscription.disabled;
+  subscription.disabled = false;
+  if (wasDisabled) {
+    await recordChange(subscription, STATES.ENABLED, reason);
+  }
+}
+
+async function enableWithRequiredSubscriptions(url, options = {}) {
+  const errors = [];
+  const subscription = getSubscription(url);
+  // Only turning a disabled subscription back on brings the ones it requires
+  const requiredSubscriptions = subscription && subscription.disabled ?
+    getRequiredSubscriptions(url) : [];
+  if (requiredSubscriptions.length > 0) {
+    errors.push(...await addOrEnableRequiredSubscriptions(
+      requiredSubscriptions, options.reason));
+  }
+
+  try {
+    await enable(url, options);
+  }
+  catch (e) {
+    errors.push(e);
+  }
+  throwErrors(errors);
+}
+
+/**
+ * Disables a subscription.
+ * @ignore
+ * @param {string} url The URL of the subscription.
+ * @param {Object} [options]
+ * @param {string} [options.reason] Why it's disabled.
+ */
+export async function disable(url, {reason} = {}) {
   let subscription = getSubscription(url);
 
   if (!subscription) {
@@ -666,7 +924,12 @@ export async function migrate() {
   }
 }
 
-function throwErrors(errors) {
+/**
+ * Throws the given errors, one on its own, several together.
+ * @ignore
+ * @param {Array<Error>} errors The errors.
+ */
+export function throwErrors(errors) {
   if (errors.length === 1) {
     throw errors[0];
   }
@@ -837,6 +1100,13 @@ export default {
    *   not updatable.
    * @property {boolean} enabled Indicates whether this subscription will
    *                             be applied.
+   * @property {?boolean} rulesetEnabled Whether the browser reports the
+   *   subscription's static ruleset as enabled. Only on Manifest V3, only
+   *   for subscriptions bundled with the extension, and only on the
+   *   subscriptions returned by `getSubscriptions()`. An enabled
+   *   subscription with `rulesetEnabled: false` has none of its static
+   *   network-blocking rules applied, e.g. because its ruleset didn't fit
+   *   the static rule limit shared by all extensions.
    * @property {?number} expires Epoch time when the subscription must be
    *                             downloaded (downloadable subscriptions
    *                             only).
@@ -874,6 +1144,19 @@ export default {
   /**
    * Creates a new subscription from a given URL. The subscription also gets
    * synchronised if it had not been previously downloaded.
+   * Once `addDefaults()`, or the migration away from the lists that combine
+   * others, has picked EasyList plus language-only lists for the
+   * installation (also when that's EasyList alone), adding a bundled
+   * subscription that isn't added yet first handles the bundled subscriptions
+   * that it `requires`, directly or indirectly: the missing ones are added,
+   * and the disabled ones are enabled, both with the same `reason`. If one of
+   * them fails, the subscription is still added, and the errors are thrown
+   * afterwards.
+   * From then on, a list that combines a language list with EasyList, such
+   * as "EasyList Germany+EasyList", isn't added. The missing ones among the
+   * lists it includes are added instead, with only the `reason` of
+   * `properties`, so `onAdded` and `has()` don't report the list itself. This
+   * keeps working once the combined lists are no longer bundled.
    * @param {string} url The URL of the subscription to be added.
    * @param {object} [properties] An object containing properties to be
    *                              set on the new subscription.
@@ -888,13 +1171,16 @@ export default {
    * @return {Promise}
    * @throws {Error} Invalid subscription URL provided.
    */
-  add,
+  add: addWithRequiredSubscriptions,
 
   /**
    * Adds a list of default subscriptions based on the provided bundled
    * subscriptions from the EWE.start() call.
    * Subscriptions are selected based on relevant language, type of
    * circumvention, and type of allowing.
+   * Lists that combine other lists (those with `includes`) aren't selected.
+   * Instead, each selected list brings the bundled lists it `requires`,
+   * including the ones those require in turn.
    * @param {string} [uiLanguage] The relevant language used for determining
    * which subscriptions to add. If omitted or null, browser.i18n.getUILanguage
    * will be used. If browser.i18n.getUILanguage is unavailable,
@@ -931,22 +1217,34 @@ export default {
     }
 
     if (subscriptions.length === 0) {
+      await recordAddDefaultsSkipped();
       return;
+    }
+
+    // Set before adding, so that it holds even if the extension stops part
+    // way. Keep the first reason, so that the recovery after a partly failed
+    // first run doesn't report a new install as a recovery.
+    if (!Prefs.language_only_filter_lists) {
+      Prefs.language_only_filter_lists =
+        KNOWN_REASONS.has(reason) ? reason : REASONS.UNKNOWN;
     }
 
     // Keep adding the remaining subscriptions if one fails, e.g. when its
     // ruleset doesn't fit within the browser's static rule count limit.
     let errors = [];
     await withKeepAlive(async () => {
+      await recordAddDefaultsStart();
       for (let subscription of subscriptions) {
         try {
-          await this.add(browser.declarativeNetRequest ?
+          // The required subscriptions are already in the list, in order.
+          await add(browser.declarativeNetRequest ?
             subscription.url : subscription.mv2URL, {reason});
         }
         catch (e) {
           errors.push(e);
         }
       }
+      await recordAddDefaultsEnd(errors.length);
     });
 
     throwErrors(errors);
@@ -972,9 +1270,13 @@ export default {
    * @return {Promise<Array<Subscription>>}
    */
   async getSubscriptions() {
+    const enabledRulesetIds = await getEnabledRulesetIds();
     const subscriptions = getSubscriptions();
     return subscriptions.map(each => {
       delete each.downloadable; // deprecated
+      if (enabledRulesetIds && rulesetExistsInManifest(each.id)) {
+        each.rulesetEnabled = enabledRulesetIds.includes(each.id);
+      }
       return each;
     });
   },
@@ -1016,6 +1318,12 @@ export default {
 
   /**
    * Enables a previously disabled subscription. Has no effect otherwise.
+   * Once `addDefaults()`, or the migration away from the lists that combine
+   * others, has picked EasyList plus language-only lists for the
+   * installation (also when that's EasyList alone), enabling a disabled
+   * bundled subscription first handles the bundled subscriptions that it
+   * `requires`, like `add()` does. If one of them fails, the subscription is
+   * still enabled, and the errors are thrown afterwards.
    * @param {string} url The URL of the subscription to be enabled.
    * @param {object} [options]
    * @param {string} [options.reason] Why the subscription is enabled.
@@ -1023,28 +1331,7 @@ export default {
    * @return {Promise}
    * @throws {Error} Subscription does not exist.
    */
-  async enable(url, {reason} = {}) {
-    let subscription = getSubscription(url);
-
-    if (!subscription) {
-      throw new Error(`Subscription does not exist: ${url}`);
-    }
-
-    if (browser.declarativeNetRequest) {
-      await enableRuleset(subscription.id);
-    }
-
-    // Note: we must mark the subscription as enabled after
-    // we actually finish with the restoring of dynamic rules
-    // as marking subscription as enabled triggers the subscription update,
-    // and the diff update processing which includes dynamic rules operations
-    // can happen in parallel with restoring of dynamic rules here.
-    let wasDisabled = subscription.disabled;
-    subscription.disabled = false;
-    if (wasDisabled) {
-      await recordChange(subscription, STATES.ENABLED, reason);
-    }
-  },
+  enable: enableWithRequiredSubscriptions,
 
   /**
    * Disables a subscription so that it doesn't have any
@@ -1080,6 +1367,10 @@ export default {
    *                           `REASONS`.
    * @property {number} ts Epoch time in milliseconds when the change was
    *                       recorded.
+   * @property {?boolean} rulesetEnabled Whether the browser reports the
+   *   subscription's static ruleset as enabled. Only on Manifest V3, and only
+   *   for subscriptions bundled with the extension. Worked out from the
+   *   browser when the ledger is read, not recorded in it.
    */
 
   /**
@@ -1141,7 +1432,7 @@ export default {
             }
           }
           else {
-            await this.enable(url, options);
+            await enable(url, options);
           }
           restored.push(url);
         }
@@ -1200,8 +1491,6 @@ export default {
    * @property {string} title The display name of the recommended subscription.
    * @property {Array<string>} requires A list of subscriptions that this
    *                                    one depends on.
-   * @property {Array<string>} includes A list of subscriptions that this
-   *                                    one also contains.
    * @property {?boolean} privileged True if this subscription can load filters
    *                                 that require privileged access, like
    *                                 snippets.
@@ -1211,15 +1500,39 @@ export default {
    *                        in plain text.
    * @property {?string} mv2URL Where the recommended subscription can be found
    *                            for MV2 in plain text (Manifest V3 only).
+   * @property {boolean} hidden True if the subscription shouldn't be offered
+   *   to users, because it belongs to the other way of picking language lists
+   *   than the one this installation uses. Until `addDefaults()`, or the
+   *   migration away from the lists that combine others, has picked
+   *   EasyList plus language-only lists for the installation (also when
+   *   that's EasyList alone), those language-only lists (`ads` lists that
+   *   `requires` others) are hidden. From then on, the `ads` lists that
+   *   combine others, such as "EasyList Germany+EasyList", are hidden
+   *   instead. Lists of other types are never hidden.
    */
 
   /**
-   * Returns an array of all recommended subscriptions.
+   * Returns an array of all recommended subscriptions, including the hidden
+   * ones.
    * @return {Array<Recommendation>}
    */
   getRecommendations() {
     return Array.from(recommendations(), convertRecommendation);
   },
+
+  /**
+   * Returns the URLs of the lists that a combined list such as
+   * "EasyList Germany+EasyList" includes, which `add()` adds in its place if
+   * they're missing, once `addDefaults()`, or the migration away from the
+   * lists that combine others, has picked EasyList plus language-only lists
+   * for the installation. This keeps working once the combined lists are no
+   * longer bundled, for admin policies. Call it once `EWE.start()` has
+   * resolved.
+   * @param {string} url The URL of the list, on either manifest version.
+   * @return {Array<string>} The URLs, for the manifest version in use. Empty
+   *   if `add()` adds the list itself.
+   */
+  getIncludedSubscriptionURLs,
 
   /**
    * Returns whether Acceptable Ads or Acceptable Ads Privacy subscription

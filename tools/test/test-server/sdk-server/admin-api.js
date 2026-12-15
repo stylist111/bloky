@@ -73,10 +73,6 @@ const BUILD_TIME_ROUTES = [
     response: fs.readFileSync(dirname + "/pages/updatable_subscription.txt"),
   },
   {
-    url: "/updatable_subscription/001.json",
-    response: emptyDiffResponse,
-  },
-  {
     url: "/updatable_subscription/002.json",
     response: emptyDiffResponse,
   },

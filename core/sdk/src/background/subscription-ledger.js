@@ -20,10 +20,13 @@ import browser from "./browser.js";
 import {RegularSubscription}
   from "#adblockpluscore/lib/subscriptionClasses.js";
 import {filterNotifier} from "#adblockpluscore/lib/filterNotifier.js";
+import {recommendations} from "#adblockpluscore/lib/recommendations.js";
 
 import {filterEngine} from "./core.js";
 import {PersistentState} from "./persistence.js";
 import sentry from "./sentry.js";
+import {rulesetExistsInManifest, getEnabledRulesetIds}
+  from "./subscriptions-utils.js";
 
 /**
  * The reasons a subscription can be added, enabled, disabled or removed.
@@ -62,7 +65,7 @@ export const STATES = Object.freeze({
   REMOVED: "removed"
 });
 
-const KNOWN_REASONS = new Set(Object.values(REASONS));
+export const KNOWN_REASONS = new Set(Object.values(REASONS));
 
 const ledger = new PersistentState(
   "ewe:subscriptionLedger", browser.storage.local
@@ -102,13 +105,48 @@ export async function record(subscription, state, reason) {
 }
 
 /**
- * Returns the recorded state of all subscriptions, keyed by URL.
+ * Returns the ID of the static ruleset bundled for the subscription at the
+ * given URL. Only the recommendation's own URL counts, not its MV2 URL, so
+ * that an MV2 URL isn't mapped to the ruleset of its MV3 counterpart.
+ * @param {string} url The URL of the subscription.
+ * @returns {?string} The ruleset ID, or null if no ruleset for the
+ *   subscription is bundled in the extension.
+ */
+function getBundledRulesetId(url) {
+  for (let recommendation of recommendations()) {
+    if (recommendation.url === url &&
+        rulesetExistsInManifest(recommendation.id)) {
+      return recommendation.id;
+    }
+  }
+  return null;
+}
+
+/**
+ * Returns the recorded state of all subscriptions, keyed by URL. On
+ * Manifest V3, the entries of subscriptions with a bundled ruleset also say
+ * whether the browser reports the ruleset as enabled.
  * @ignore
  * @returns {Promise<Object<string, {state: string, reason: string,
- *   ts: number}>>}
+ *   ts: number, rulesetEnabled: (boolean|undefined)}>>}
  */
 export async function getEntries() {
-  return {...await ledger.getStateLoaded()};
+  const entries = {...await ledger.getStateLoaded()};
+  const enabledRulesetIds = await getEnabledRulesetIds();
+  if (!enabledRulesetIds) {
+    return entries;
+  }
+
+  for (let [url, entry] of Object.entries(entries)) {
+    let rulesetId = getBundledRulesetId(url);
+    if (rulesetId) {
+      entries[url] = {
+        ...entry,
+        rulesetEnabled: enabledRulesetIds.includes(rulesetId)
+      };
+    }
+  }
+  return entries;
 }
 
 async function seed() {

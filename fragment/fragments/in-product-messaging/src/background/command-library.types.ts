@@ -21,6 +21,11 @@
 export const defaultLocale = "en";
 
 /**
+ * Experiment flag that holds an install back from receiving IPMs
+ */
+export const holdoutFlag = "ipm-holdout";
+
+/**
  * The maximum number of commands that the extension can process when
  * handling a IPM server response.
  */
@@ -75,6 +80,10 @@ interface CommandMetaData {
    * Targeted user cohort
    */
   cohort?: string;
+  /**
+   * Whether the command also runs for installs in the IPM holdout group
+   */
+  holdout_exempt?: boolean;
   /**
    * Content by locale
    */

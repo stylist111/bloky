@@ -340,6 +340,15 @@
   "options_language_empty": {
     "message": "Você não possui filtros específicos do idioma."
   },
+  "options_easylist_notice_title": {
+    "message": "A EasyList está desativada."
+  },
+  "options_easylist_notice_description": {
+    "message": "O Adblock Plus precisa dela para bloquear anúncios na maioria dos sites, por isso recomendamos mantê-la sempre ativada."
+  },
+  "options_easylist_notice_turn_on": {
+    "message": "Ativar a EasyList"
+  },
   "options_language_filter_list": {
     "message": "Listas de Filtragem de Linguagem"
   },

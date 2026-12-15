@@ -1,5 +1,169 @@
 # Unreleased
 
+- Stopped rewriting `abp:pref:dynamic_filters` to `browser.storage.local` on
+  every tab navigation and tab close when the tab has no tab-scoped
+  (`expiresByTabId`) filters. Removing, disabling or enabling an empty list of
+  filters no longer saves dynamic filters.
+- CDP pings now include the `active_device_count` client attribute while the
+  `active-device-count` experiment flag is `true`. It counts the devices the
+  extension was active on in the last 28 days, through `storage.sync`.
+- Existing installations are now migrated from combined "+EasyList" filter
+  lists to EasyList plus language-only filter lists once the
+  `language-only-filter-lists-migration` experiment flag is `true`. First
+  `language_only_filter_lists` becomes `migration`, unless it was already
+  set, so that the combined filter lists are no longer offered. From then on,
+  the installation is treated like one for which
+  `subscriptions.addDefaults()` picked EasyList plus language-only filter
+  lists, see Breaking Changes. Then each
+  combined filter list is replaced by the filter lists it includes, so that
+  the same filters stay enabled. For a disabled one, the missing ones are
+  added disabled. For an enabled one, they are all enabled, and on Manifest V2
+  it's removed once they have been downloaded. One that can't be replaced yet
+  is kept and retried when the SDK starts or the experiment flags change,
+  while the flag is still `true`. It runs in the background, so `start()`
+  doesn't wait for it.
+- Restored support for Firefox 115 ESR, which Mozilla still supports on older
+  operating systems.
+- Fixed filters that were disabled and enabled again losing their filter
+  lists and metadata (Manifest V3). Such a filter could show up as the user's
+  own filter, stay in use after its filter list was removed, or make its
+  filter list's updates fail, and a temporarily allowlisted site could stay
+  allowlisted.
+- Fixed filter list updates failing when a filter they have is stored without
+  filter lists (Manifest V3).
+- Fixed filters added by diff updates that could stay in use for good after
+  their filter list was removed or disabled, if a diff update for the list
+  was applied while or after that happened (Manifest V3). They're now removed
+  when the extension starts.
+- Added the `combined_lists` client attribute to the CDP and telemetry pings.
+  It reports how many of the filter lists that combine a language filter list
+  with EasyList, such as "EasyList Germany+EasyList", the subscription ledger
+  records as enabled or disabled (not removed), e.g. `1`. It's left out if
+  the ledger can't be read, like `filter_lists_ledger`.
+- In element hiding emulation filters, `:-abp-contains()` selectors can now be
+  used without being prefixed with other selectors. This is useful when being
+  nested inside `:not` selectors, for example
+  `example.com#?#p:not(:-abp-contains(example))`.
+- Fixed `:-abp-contains()` not checking the contained region too broadly when
+  used in a `:not` selector, resulting in elements being incorrectly not hidden.
+- Fixed `:not` selectors containing other custom element hiding emulation
+  selectors like `:-abp-contains()` not correctly matching subsequent sibling
+  elements. This has also been fixed for `:-abp-has` / `:has` selectors.
+- Added the temporary `debug_add_defaults` client attribute to the CDP and
+  telemetry pings. It reports whether the last run of
+  `subscriptions.addDefaults()` finished: `none` if it never ran, `skipped`
+  if it had no subscriptions to add, `running`, `completed:<seconds>:<errors>`
+  with the time it took and how many subscriptions it failed to add, or
+  `interrupted:browser_restarted` or `interrupted:same_session` if it stopped
+  part way because the browser quit or the extension's background context
+  restarted. It will be removed again.
+- Added the `idb_data_loss` client attribute to the CDP and telemetry pings.
+  It reports whether the browser deleted and recreated the IndexedDB database
+  holding the subscriptions because it found it corrupt, as `none` or
+  `<dataLoss>:<count>:<category>`, such as `total:1:checksum_mismatch`. The
+  category is that of the latest data loss, derived from the browser's
+  message, which itself isn't reported: the type of corruption Chromium
+  names, such as `checksum_mismatch` or `missing_files`, or
+  `unknown_corruption`, `open_failed` or `other`. Only Chromium-based browsers
+  report data loss.
+- Added `remoteConfig.recordSeen()`, which hosts call when the user is shown a
+  new tab opened by an IPM campaign or an on-page dialog, and the facts based
+  on it: `newTabsSeen`, `onPageDialogsSeen`, `reverseTrialRevealDialogsSeen`
+  and `reverseTrialEndDialogsSeen`, and the dates `lastNewTabSeenDate`,
+  `lastOnPageDialogSeenDate` and `lastReverseTrialDialogSeenDate`, the last
+  one covering both reverse trial dialogs. Counts are reported as the start of
+  the range they fall into, and dates are left unset until something was seen,
+  so conditions that use them are skipped. The facts snapshot leaves the dates
+  out.
+- Fixed `:-abp-contains()` skipping elements nested inside an element that
+  didn't match. Filters using an anchored regular expression, such as
+  `div:-abp-contains(/^Ad$/)`, now also match nested elements whose text
+  matches, including when used inside `:-abp-has()`. As before, only the
+  outermost matching element is hidden.
+- Added the `hidden` property to the subscriptions returned by
+  `subscriptions.getRecommendations()`. It's true for the filter lists that
+  shouldn't be offered to users: language-only filter lists until
+  `subscriptions.addDefaults()` has picked EasyList plus language-only filter
+  lists for the installation (also when that's EasyList alone), and combined
+  "+EasyList" filter lists from then on. `getRecommendations()` still returns
+  them.
+- Added a value for the language-only filter lists to the
+  `filter_lists_ledger` client attribute, as
+  `<hash>:requested_<n>:applied_<m>`, where the hash is that of
+  `language_filter_lists`. It counts the enabled language-only filter lists,
+  and on Manifest V3 the ones among them whose ruleset the browser reports as
+  enabled. On Manifest V2, `:applied_<m>` is left out. Combined "+EasyList"
+  filter lists aren't counted, and are still reported as EasyList.
+- Added the `language_only_filter_lists` client attribute to the CDP and
+  telemetry pings. It reports why the installation first got default filter
+  lists picked as EasyList plus language-only filter lists, instead of
+  combined "+EasyList" filter lists, as a subscription ledger reason such as
+  `default`. It's `undefined` for installations whose default filter lists
+  were picked before that, until the migration switches them over, which
+  reports `migration`.
+
+## Breaking Changes
+
+- Once `subscriptions.addDefaults()` has picked EasyList plus language-only
+  filter lists for an installation, `subscriptions.add()` no longer adds a
+  filter list that combines a language one with EasyList, such as
+  "EasyList Germany+EasyList". It adds the missing ones among the filter lists
+  that it includes instead, as described below, with the same `reason`.
+  `onAdded` and `has()` don't report the combined list itself. The new
+  `subscriptions.getIncludedSubscriptionURLs()` returns their URLs. Both keep
+  working once the combined filter lists are no longer bundled, so that admin
+  policies naming them are still supported.
+- Removed `includes` from the `Recommendation` type.
+  `subscriptions.getRecommendations()` never returned it. The `includes` of
+  the bundled subscriptions passed to `EWE.start()` is unchanged.
+- Once `subscriptions.addDefaults()` has picked EasyList plus language-only
+  filter lists for an installation (also when that's EasyList alone),
+  `subscriptions.add()` with a bundled filter list that isn't added yet, and
+  `subscriptions.enable()` with a disabled one, first add the bundled filter
+  lists that it `requires`, directly or indirectly, with the same `reason`, and
+  enable the ones that were added but disabled. Required filter lists that are
+  already enabled are left as they are. If one of them fails, the filter list
+  itself is still added or enabled, and the errors are thrown afterwards.
+  Integrators that add or enable such a list for these installations now get
+  its required lists too. Restoring subscriptions from the ledger and moving
+  them to Manifest V3 keep their recorded state instead.
+- `subscriptions.addDefaults()` no longer picks filter lists that combine
+  other lists (those with `includes`, such as "EasyList Germany+EasyList").
+  Instead, each language list it picks brings the bundled lists it `requires`,
+  including the lists those require in turn. A German UI language now gets
+  EasyList and EasyList Germany. Integrators that bundle only the combined
+  lists, or rely on the built-in recommendations when `EWE.start()` gets no
+  bundled subscriptions, now get the lists for the manifest's
+  `default_locale` instead, which is EasyList alone for English. If
+  `default_locale` isn't English, **`addDefaults()` throws "No default
+  language subscription"** for every UI language. Bundle the language lists
+  next to EasyList to avoid both.
+- Updated snippets to 2.21.0
+
+# 5.0.0 - 2026-11-13
+
+- Added the optional `activeDaysLast28` host fact to the `Facts` type.
+- Added the `blockedPerDay` fact for cohorts and experiments: the average
+  number of blocked requests per day since install, derived from the
+  `blockedCount` and `installDate` facts the host provides. It's left unset
+  when either is unknown, so conditions that use it are skipped. The facts
+  snapshot sends it rounded down to one significant digit.
+- Added the `customAllowlistingFiltersCount` fact to the `Facts` type and to
+  the `facts_snapshot` event schema. Hosts provide it as the number of active
+  allowlisting filters the user added themselves, excluding filters added
+  automatically, e.g. by filter experiments.
+- Added the `rulesetEnabled` property to the subscriptions returned by
+  `subscriptions.getSubscriptions()` and to the entries returned by
+  `subscriptions.getLedger()` on Manifest V3. For subscriptions bundled with
+  the extension, it reports whether the browser has actually enabled their
+  static ruleset. An enabled subscription with `rulesetEnabled: false` has
+  none of its static network-blocking rules applied, which happens when its
+  ruleset doesn't fit the static rule limit that all extensions share. The
+  property is worked out from the browser on every call rather than stored,
+  so it can't go stale, and it isn't part of subscription events. The
+  `filter_lists_ledger` client attribute reports the same for those filter
+  lists, by appending `:ruleset_enabled` or `:ruleset_disabled` to their
+  values.
 - Added the `available_static_rule_count` and `enabled_static_rule_count`
   client attributes to the CDP and telemetry pings on Manifest V3. They report
   how many static rules the browser still lets the extension enable, and how

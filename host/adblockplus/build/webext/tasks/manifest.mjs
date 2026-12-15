@@ -28,10 +28,10 @@ async function editManifest(data, version, channel, target) {
   data.version = version;
   data.name = `__MSG_name_${channel == "development" ? "dev" : channel}build__`;
 
-  if (target == "chrome") delete data.applications;
+  if (target == "chrome") delete data.browser_specific_settings;
 
   if (target == "firefox") {
-    const { gecko } = data.applications;
+    const { gecko } = data.browser_specific_settings;
 
     if (channel == "development") gecko.id = gecko.app_id_devbuild;
     else gecko.id = gecko.app_id_release;
@@ -53,7 +53,7 @@ async function editManifest(data, version, channel, target) {
     delete data.storage;
     delete data.externally_connectable;
 
-    data.applications.gecko = gecko;
+    data.browser_specific_settings.gecko = gecko;
   }
 
   if ("declarative_net_request" in data) {

@@ -24,9 +24,17 @@ variables:
       when: on_success
     - when: never
 
+# Set by the pipeline schedule that reads the Chrome Web Store metrics. The
+# job only gets Google credentials in a scheduled pipeline on main.
+.only-run-on-chrome-web-store-metrics-trigger:
+  rules:
+    - if: $CHROME_WEB_STORE_METRICS == "true" && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_BRANCH == "main"
+      when: on_success
+    - when: never
+
 .never-run-on-bot-trigger:
   rules:
-    - if: $UPDATE_RULES == "true" || $PREPARE_RELEASE == "true"
+    - if: $UPDATE_RULES == "true" || $PREPARE_RELEASE == "true" || $CHROME_WEB_STORE_METRICS == "true"
       when: never
 
 .never-run-on-release-branch:
@@ -47,3 +55,37 @@ variables:
   interruptible: false
   rules:
     - if: $NIGHTLY_RUN == "true"
+
+# Performance tests of a host extension, using the builds of the parent
+# pipeline. Jobs set EXTENSION to the name of the host workspace.
+.performance-host:
+  stage: performance
+  image: docker:24.0.5
+  services:
+    - docker:24.0.5-dind
+  needs:
+    - !reference [.needs-parent-build, needs]
+  # The image installs its own packages
+  cache: []
+  script:
+    - docker build -t performance -f core/sdk/test/dockerfiles/functional.Dockerfile --build-arg BROWSERS="chrome" .
+    - docker run --shm-size=2g -t -e NODE_OPTIONS="--max-old-space-size=8192" --entrypoint npm performance run -w @eyeo/test-utils test:performance -- chrome --extension=$EXTENSION $PARAMS
+  rules:
+    - !reference [.never-run-on-release-branch, rules]
+    - when: on_success
+
+# Saves the baseline of a host extension. Jobs set BASELINE_FILE to the path,
+# relative to the repository, where the runner writes it.
+.performance-host-save-baseline:
+  extends: .performance-host
+  variables:
+    PARAMS: --saveBaseline
+  after_script:
+    - docker cp $(docker ps -aqf ancestor=performance | head -n 1):/extensions/$BASELINE_FILE ./$BASELINE_FILE
+  artifacts:
+    paths:
+      - $BASELINE_FILE
+    when: on_success
+    expire_in: 1 day
+  rules:
+    - if: $SAVE_BASELINE == "true"

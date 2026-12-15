@@ -340,6 +340,15 @@
   "options_language_empty": {
     "message": "Henüz herhangi bir dile özel süzgeç listeniz yok."
   },
+  "options_easylist_notice_title": {
+    "message": "EasyList kapalı."
+  },
+  "options_easylist_notice_description": {
+    "message": "Adblock Plus'ın çoğu web sitesindeki reklamları engellemek için ona ihtiyacı var, bu yüzden her zaman açık tutmanızı öneririz."
+  },
+  "options_easylist_notice_turn_on": {
+    "message": "EasyList'i aç"
+  },
   "options_language_filter_list": {
     "message": "Dil Süzgeci Listeleri"
   },

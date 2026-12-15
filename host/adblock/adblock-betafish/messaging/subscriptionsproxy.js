@@ -33,6 +33,8 @@ class SubscriptionsProxy {
 
   static has = (url) => send("subscriptions.has", { url });
 
+  static addCombined = (url) => send("subscriptions.addCombined", { url });
+
   static onAdded = new ListenerSupport();
 
   static onChanged = new ListenerSupport();

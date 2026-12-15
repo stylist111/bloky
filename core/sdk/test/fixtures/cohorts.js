@@ -19,6 +19,7 @@ export const defaultFacts = {
   hasPremium: false,
   installDate: new Date("2023-01-01T01:23:45Z").getTime(),
   blockedCount: 12345,
+  customAllowlistingFiltersCount: 0,
   isTrial: false,
   trialDaysLeft: null,
   marketingConsent: false

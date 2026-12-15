@@ -28,6 +28,7 @@ import {
   type Content,
   type ContentMap,
   defaultLocale,
+  holdoutFlag,
   maximumProcessableCommands,
   type TestingOverrideLocaleMessage,
 } from "./command-library.types";
@@ -351,6 +352,8 @@ export async function executeIPMCommands(
     actorByExecutableCommand.set(command, actor);
   }
 
+  const isHeldOut = (await ewe.experiments.getFlag(holdoutFlag)) === true;
+
   const commandHandlingPromises = Array.from(actorByExecutableCommand).map(
     async ([executableCommand, actor]) => {
       // We only need to know about whether the command was received whenever
@@ -365,6 +368,11 @@ export async function executeIPMCommands(
 
       if (!(await matchesCohort(executableCommand))) {
         logger.debug("[ipm]: Cohort doesn't match.");
+        return;
+      }
+
+      if (isHeldOut && executableCommand.holdout_exempt !== true) {
+        logger.debug("[ipm]: Install is in IPM holdout group.");
         return;
       }
 
