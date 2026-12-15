@@ -68,11 +68,12 @@ import {
 const trustedBaseUrl = browser.runtime.getURL("");
 const gabHostnames = [
   "https://getadblock.com",
-  "https://dev.getadblock.com",
-  "https://dev1.getadblock.com",
-  "https://dev2.getadblock.com",
   "https://vpn.getadblock.com",
   "https://help.getadblock.com",
+  "https://stage.dev.getadblock.com",
+  "https://dev1.dev.getadblock.com",
+  "https://dev2.dev.getadblock.com",
+  "https://dev3.dev.getadblock.com",
 ];
 
 const isTrustedSender = (sender) => sender.url.startsWith(trustedBaseUrl);
