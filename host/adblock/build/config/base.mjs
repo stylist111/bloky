@@ -17,7 +17,7 @@
 
 export default {
   basename: "adblock",
-  version: "6.57.0",
+  version: "6.58.0",
   webpack: {
     bundles: [
       {

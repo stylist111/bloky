@@ -1,5 +1,7 @@
 # Unreleased
 
+# 4.56.0 - 2026-12-15
+
 - Updated snippets to 2.21.0
 
 # 4.55.0 - 2026-12-08

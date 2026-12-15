@@ -1,5 +1,7 @@
 # Unreleased
 
+# 6.58.0 - 2026-12-15
+
 - Updated snippets to 2.21.0
 - Image Swap no longer logs an error for every fixed-position element on a
   page. Fixed-position elements are still never replaced.
